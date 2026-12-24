@@ -1,29 +1,32 @@
 // ============================================
-// KINETIC PANTOGRAPH - Phase 1
-// Animated 2D Background & Start Screen Logic
+// KINETIC PANTOGRAPH - Phase 1 & Phase 2
+// Animated Background, Start Screen, Main
+// Character, Pantograph Kinematics & Controls
 // ============================================
 
 const TOTAL_LEVELS = 3;
 
 const LEVELS = [
-  { id: 1, name: "Calibration" },
-  { id: 2, name: "Harmonic Ratio" },
-  { id: 3, name: "Grand Synthesis" },
+  { id: 1, name: "Calibration", ratio: 1.5 },
+  { id: 2, name: "Harmonic Ratio", ratio: 1.8 },
+  { id: 3, name: "Grand Synthesis", ratio: 2.1 },
 ];
 
 let selectedLevel = 1;
+let gameActive = false;
 
 // DOM Elements
 const startScreen = document.getElementById("startScreen");
 const gameScreen = document.getElementById("gameScreen");
 const startBtn = document.getElementById("startBtn");
 const backBtn = document.getElementById("backBtn");
-const returnMenuBtn = document.getElementById("returnMenuBtn");
 const howToBtn = document.getElementById("howToBtn");
 const closeModalBtn = document.getElementById("closeModalBtn");
 const howToModal = document.getElementById("howToModal");
 const hudLevel = document.getElementById("hudLevel");
-const placeholderTitle = document.getElementById("placeholderTitle");
+const hudRatio = document.getElementById("hudRatio");
+const hudTrace = document.getElementById("hudTrace");
+const levelBanner = document.getElementById("levelBanner");
 const levelCards = document.querySelectorAll(".level-card");
 
 // Level Selection (Strictly 1 to 3)
@@ -40,19 +43,28 @@ levelCards.forEach((card) => {
 function showGameScreen() {
   const info = LEVELS[selectedLevel - 1];
   hudLevel.textContent = `${info.id} / ${TOTAL_LEVELS}`;
-  placeholderTitle.textContent = `Level ${info.id}: ${info.name}`;
+  hudRatio.textContent = `${info.ratio.toFixed(1)}\u00d7`;
+  levelBanner.textContent = `Level ${info.id}: ${info.name}`;
+
   startScreen.classList.remove("active");
   gameScreen.classList.add("active");
+  gameActive = true;
+
+  resizeGameCanvas();
+  resetPlayer();
+  updateTraceHUD();
+  gameCanvas.focus();
 }
 
 function showStartScreen() {
+  gameActive = false;
+  clearKeys();
   gameScreen.classList.remove("active");
   startScreen.classList.add("active");
 }
 
 startBtn.addEventListener("click", showGameScreen);
 backBtn.addEventListener("click", showStartScreen);
-returnMenuBtn.addEventListener("click", showStartScreen);
 
 howToBtn.addEventListener("click", () => {
   howToModal.hidden = false;
@@ -69,18 +81,18 @@ howToModal.addEventListener("click", (e) => {
 });
 
 // ============================================
-// Animated Kinetic Pantograph Canvas
+// Phase 1: Animated Kinetic Background Canvas
 // ============================================
-const canvas = document.getElementById("bgCanvas");
-const ctx = canvas.getContext("2d");
+const bgCanvas = document.getElementById("bgCanvas");
+const bgCtx = bgCanvas.getContext("2d");
 
-let width = 0;
-let height = 0;
-let time = 0;
-const trail = [];
-const MAX_TRAIL = 220;
+let bgW = 0;
+let bgH = 0;
+let bgTime = 0;
+const bgTrail = [];
+const BG_MAX_TRAIL = 220;
 
-const particles = Array.from({ length: 36 }, () => ({
+const bgParticles = Array.from({ length: 36 }, () => ({
   x: Math.random(),
   y: Math.random(),
   r: 1 + Math.random() * 2,
@@ -88,65 +100,60 @@ const particles = Array.from({ length: 36 }, () => ({
   alpha: 0.15 + Math.random() * 0.35,
 }));
 
-function resizeCanvas() {
+function resizeBgCanvas() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  width = window.innerWidth;
-  height = window.innerHeight;
-  canvas.width = width * dpr;
-  canvas.height = height * dpr;
-  canvas.style.width = `${width}px`;
-  canvas.style.height = `${height}px`;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  bgW = window.innerWidth;
+  bgH = window.innerHeight;
+  bgCanvas.width = bgW * dpr;
+  bgCanvas.height = bgH * dpr;
+  bgCanvas.style.width = `${bgW}px`;
+  bgCanvas.style.height = `${bgH}px`;
+  bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
-window.addEventListener("resize", resizeCanvas);
-resizeCanvas();
+function drawBlueprintGrid(context, w, h, step = 48, alpha = 0.06) {
+  context.save();
+  context.strokeStyle = `rgba(56, 232, 255, ${alpha})`;
+  context.lineWidth = 1;
 
-function drawBlueprintGrid() {
-  const step = 48;
-  ctx.save();
-  ctx.strokeStyle = "rgba(56, 232, 255, 0.06)";
-  ctx.lineWidth = 1;
-
-  for (let x = 0; x <= width; x += step) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, height);
-    ctx.stroke();
+  for (let x = 0; x <= w; x += step) {
+    context.beginPath();
+    context.moveTo(x, 0);
+    context.lineTo(x, h);
+    context.stroke();
   }
-  for (let y = 0; y <= height; y += step) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
-    ctx.stroke();
+  for (let y = 0; y <= h; y += step) {
+    context.beginPath();
+    context.moveTo(0, y);
+    context.lineTo(w, y);
+    context.stroke();
   }
 
-  // Major crosshairs
-  ctx.strokeStyle = "rgba(56, 232, 255, 0.12)";
+  context.strokeStyle = `rgba(56, 232, 255, ${alpha * 1.9})`;
   const major = step * 4;
-  for (let x = 0; x <= width; x += major) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, height);
-    ctx.stroke();
+  for (let x = 0; x <= w; x += major) {
+    context.beginPath();
+    context.moveTo(x, 0);
+    context.lineTo(x, h);
+    context.stroke();
   }
-  for (let y = 0; y <= height; y += major) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
-    ctx.stroke();
+  for (let y = 0; y <= h; y += major) {
+    context.beginPath();
+    context.moveTo(0, y);
+    context.lineTo(w, y);
+    context.stroke();
   }
-  ctx.restore();
+  context.restore();
 }
 
-function drawGear(cx, cy, radius, teeth, angle, color) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(angle);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.6;
+function drawGear(context, cx, cy, radius, teeth, angle, color) {
+  context.save();
+  context.translate(cx, cy);
+  context.rotate(angle);
+  context.strokeStyle = color;
+  context.lineWidth = 1.6;
 
-  ctx.beginPath();
+  context.beginPath();
   for (let i = 0; i < teeth; i++) {
     const a1 = (i / teeth) * Math.PI * 2;
     const a2 = a1 + (0.28 / teeth) * Math.PI * 2;
@@ -155,36 +162,32 @@ function drawGear(cx, cy, radius, teeth, angle, color) {
     const rOut = radius + 9;
     const rIn = radius - 3;
 
-    if (i === 0) ctx.moveTo(Math.cos(a1) * rIn, Math.sin(a1) * rIn);
-    ctx.lineTo(Math.cos(a2) * rOut, Math.sin(a2) * rOut);
-    ctx.lineTo(Math.cos(a3) * rOut, Math.sin(a3) * rOut);
-    ctx.lineTo(Math.cos(a4) * rIn, Math.sin(a4) * rIn);
+    if (i === 0) context.moveTo(Math.cos(a1) * rIn, Math.sin(a1) * rIn);
+    context.lineTo(Math.cos(a2) * rOut, Math.sin(a2) * rOut);
+    context.lineTo(Math.cos(a3) * rOut, Math.sin(a3) * rOut);
+    context.lineTo(Math.cos(a4) * rIn, Math.sin(a4) * rIn);
   }
-  ctx.closePath();
-  ctx.stroke();
+  context.closePath();
+  context.stroke();
 
-  ctx.beginPath();
-  ctx.arc(0, 0, radius * 0.55, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
+  context.beginPath();
+  context.arc(0, 0, radius * 0.55, 0, Math.PI * 2);
+  context.stroke();
+  context.restore();
 }
 
-function drawPantograph() {
-  const scale = Math.min(width, height) / 760;
-  const anchorX = width * 0.2;
-  const anchorY = height * 0.72;
+function drawBgPantograph() {
+  const scale = Math.min(bgW, bgH) / 760;
+  const anchorX = bgW * 0.2;
+  const anchorY = bgH * 0.72;
+  const centerX = bgW * 0.5;
+  const centerY = bgH * 0.5;
+  const pX = centerX + Math.sin(bgTime * 0.9) * 140 * scale;
+  const pY = centerY + Math.sin(bgTime * 1.8) * 85 * scale;
 
-  // Target tracer moves along a smooth Lissajous curve
-  const centerX = width * 0.5;
-  const centerY = height * 0.5;
-  const pX = centerX + Math.sin(time * 0.9) * 140 * scale;
-  const pY = centerY + Math.sin(time * 1.8) * 85 * scale;
-
-  // Input driver joint (half-scale mirror from anchor)
   const dX = anchorX + (pX - anchorX) * 0.5;
   const dY = anchorY + (pY - anchorY) * 0.5;
 
-  // Upper elbow joint for parallelogram visual
   const dx = dX - anchorX;
   const dy = dY - anchorY;
   const armLen = Math.hypot(dx, dy) || 1;
@@ -195,109 +198,544 @@ function drawPantograph() {
   const jointA = { x: (anchorX + dX) * 0.5 + nx * offset, y: (anchorY + dY) * 0.5 + ny * offset };
   const jointB = { x: (dX + pX) * 0.5 + nx * offset, y: (dY + pY) * 0.5 + ny * offset };
 
-  // Record glowing stylus trail
-  trail.push({ x: pX, y: pY });
-  if (trail.length > MAX_TRAIL) trail.shift();
+  bgTrail.push({ x: pX, y: pY });
+  if (bgTrail.length > BG_MAX_TRAIL) bgTrail.shift();
 
-  // Draw trail
-  if (trail.length > 2) {
-    ctx.save();
-    for (let i = 1; i < trail.length; i++) {
-      const ratio = i / trail.length;
-      ctx.strokeStyle = `rgba(56, 232, 255, ${ratio * 0.42})`;
-      ctx.lineWidth = 1 + ratio * 2.2;
-      ctx.beginPath();
-      ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
-      ctx.lineTo(trail[i].x, trail[i].y);
-      ctx.stroke();
+  if (bgTrail.length > 2) {
+    bgCtx.save();
+    for (let i = 1; i < bgTrail.length; i++) {
+      const ratio = i / bgTrail.length;
+      bgCtx.strokeStyle = `rgba(56, 232, 255, ${ratio * 0.42})`;
+      bgCtx.lineWidth = 1 + ratio * 2.2;
+      bgCtx.beginPath();
+      bgCtx.moveTo(bgTrail[i - 1].x, bgTrail[i - 1].y);
+      bgCtx.lineTo(bgTrail[i].x, bgTrail[i].y);
+      bgCtx.stroke();
     }
-    ctx.restore();
+    bgCtx.restore();
   }
 
-  // Draw linkage bars
-  ctx.save();
-  ctx.lineCap = "round";
-
-  const drawBar = (a, b, color, widthPx) => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = widthPx;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
+  bgCtx.save();
+  bgCtx.lineCap = "round";
+  const bar = (a, b, color, w) => {
+    bgCtx.strokeStyle = color;
+    bgCtx.lineWidth = w;
+    bgCtx.beginPath();
+    bgCtx.moveTo(a.x, a.y);
+    bgCtx.lineTo(b.x, b.y);
+    bgCtx.stroke();
   };
 
   const anchor = { x: anchorX, y: anchorY };
   const driver = { x: dX, y: dY };
   const stylus = { x: pX, y: pY };
 
-  drawBar(anchor, jointA, "rgba(245, 185, 66, 0.35)", 5);
-  drawBar(jointA, driver, "rgba(245, 185, 66, 0.35)", 5);
-  drawBar(jointA, jointB, "rgba(56, 232, 255, 0.35)", 4);
-  drawBar(jointB, stylus, "rgba(56, 232, 255, 0.4)", 4);
-  drawBar(driver, jointB, "rgba(245, 185, 66, 0.25)", 3);
+  bar(anchor, jointA, "rgba(245, 185, 66, 0.35)", 5);
+  bar(jointA, driver, "rgba(245, 185, 66, 0.35)", 5);
+  bar(jointA, jointB, "rgba(56, 232, 255, 0.35)", 4);
+  bar(jointB, stylus, "rgba(56, 232, 255, 0.4)", 4);
+  bar(driver, jointB, "rgba(245, 185, 66, 0.25)", 3);
 
-  // Joints
-  const drawJoint = (pt, r, fill, stroke) => {
-    ctx.fillStyle = fill;
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+  const joint = (pt, r, stroke) => {
+    bgCtx.fillStyle = "#0b1f36";
+    bgCtx.strokeStyle = stroke;
+    bgCtx.lineWidth = 2;
+    bgCtx.beginPath();
+    bgCtx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+    bgCtx.fill();
+    bgCtx.stroke();
   };
 
-  drawJoint(anchor, 8, "#0b1f36", "#f5b942");
-  drawJoint(jointA, 5.5, "#0b1f36", "#f5b942");
-  drawJoint(driver, 6, "#0b1f36", "#38e8ff");
-  drawJoint(jointB, 5.5, "#0b1f36", "#38e8ff");
+  joint(anchor, 8, "#f5b942");
+  joint(jointA, 5.5, "#f5b942");
+  joint(driver, 6, "#38e8ff");
+  joint(jointB, 5.5, "#38e8ff");
 
-  // Glowing stylus tip
-  const glow = ctx.createRadialGradient(pX, pY, 2, pX, pY, 22);
+  const glow = bgCtx.createRadialGradient(pX, pY, 2, pX, pY, 22);
   glow.addColorStop(0, "rgba(56, 232, 255, 0.95)");
   glow.addColorStop(0.5, "rgba(56, 232, 255, 0.25)");
   glow.addColorStop(1, "rgba(56, 232, 255, 0)");
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(pX, pY, 22, 0, Math.PI * 2);
-  ctx.fill();
-  drawJoint(stylus, 5, "#ffffff", "#38e8ff");
-
-  ctx.restore();
+  bgCtx.fillStyle = glow;
+  bgCtx.beginPath();
+  bgCtx.arc(pX, pY, 22, 0, Math.PI * 2);
+  bgCtx.fill();
+  joint(stylus, 5, "#38e8ff");
+  bgCtx.restore();
 }
 
-function drawParticles() {
-  ctx.save();
-  for (const p of particles) {
+function drawBgParticles() {
+  bgCtx.save();
+  for (const p of bgParticles) {
     p.y -= p.speed;
     if (p.y < -0.02) {
       p.y = 1.02;
       p.x = Math.random();
     }
-    ctx.fillStyle = `rgba(180, 238, 255, ${p.alpha})`;
-    ctx.beginPath();
-    ctx.arc(p.x * width, p.y * height, p.r, 0, Math.PI * 2);
-    ctx.fill();
+    bgCtx.fillStyle = `rgba(180, 238, 255, ${p.alpha})`;
+    bgCtx.beginPath();
+    bgCtx.arc(p.x * bgW, p.y * bgH, p.r, 0, Math.PI * 2);
+    bgCtx.fill();
   }
-  ctx.restore();
+  bgCtx.restore();
 }
 
-function animate() {
-  ctx.clearRect(0, 0, width, height);
+// ============================================
+// Phase 2: Playable Character & Controls
+// ============================================
+const gameCanvas = document.getElementById("gameCanvas");
+const gCtx = gameCanvas.getContext("2d");
 
-  drawBlueprintGrid();
+let gW = 800;
+let gH = 500;
 
-  // Subtle decorative gears in corners
-  drawGear(width * 0.14, height * 0.22, 62, 16, time * 0.18, "rgba(56, 232, 255, 0.14)");
-  drawGear(width * 0.87, height * 0.78, 86, 20, -time * 0.13, "rgba(245, 185, 66, 0.14)");
-  drawGear(width * 0.84, height * 0.2, 42, 12, time * 0.26, "rgba(56, 232, 255, 0.1)");
+const keys = new Set();
+const player = {
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  angle: 0,
+  spin: 0,
+  radius: 16,
+  traceOn: true,
+};
 
-  drawParticles();
-  drawPantograph();
+const anchor = { x: 0, y: 0 };
+const stylus = { x: 0, y: 0 };
+const playerTrail = [];
+const sparks = [];
+const pulses = [];
+const MAX_PLAYER_TRAIL = 260;
 
-  time += 0.014;
+function clearKeys() {
+  keys.clear();
+}
+
+function updateTraceHUD() {
+  hudTrace.textContent = player.traceOn ? "ON" : "OFF";
+  hudTrace.classList.toggle("off", !player.traceOn);
+}
+
+function resizeGameCanvas() {
+  const rect = gameCanvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  gW = rect.width;
+  gH = rect.height;
+  gameCanvas.width = gW * dpr;
+  gameCanvas.height = gH * dpr;
+  gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  anchor.x = gW * 0.14;
+  anchor.y = gH * 0.8;
+  clampPlayer();
+}
+
+function resetPlayer() {
+  anchor.x = gW * 0.14;
+  anchor.y = gH * 0.8;
+  player.x = gW * 0.42;
+  player.y = gH * 0.56;
+  player.vx = 0;
+  player.vy = 0;
+  playerTrail.length = 0;
+  sparks.length = 0;
+  pulses.length = 0;
+  emitPulse(player.x, player.y, "#38e8ff");
+  updateStylus();
+}
+
+function clampPlayer() {
+  const pad = 28;
+  player.x = Math.max(pad, Math.min(gW - pad, player.x));
+  player.y = Math.max(pad, Math.min(gH - pad, player.y));
+}
+
+function emitPulse(x, y, color) {
+  pulses.push({ x, y, r: 10, maxR: 64, alpha: 0.9, color });
+}
+
+function emitSpark(x, y, vx, vy, color) {
+  sparks.push({
+    x,
+    y,
+    vx: -vx * 0.18 + (Math.random() - 0.5) * 40,
+    vy: -vy * 0.18 + (Math.random() - 0.5) * 40,
+    life: 0.45,
+    maxLife: 0.45,
+    r: 1.5 + Math.random() * 2,
+    color,
+  });
+}
+
+function updateStylus() {
+  const ratio = LEVELS[selectedLevel - 1].ratio;
+  const targetX = anchor.x + (player.x - anchor.x) * ratio;
+  const targetY = anchor.y + (player.y - anchor.y) * ratio;
+
+  stylus.x = Math.max(18, Math.min(gW - 18, targetX));
+  stylus.y = Math.max(18, Math.min(gH - 18, targetY));
+}
+
+// Keyboard Input
+window.addEventListener("keydown", (e) => {
+  const code = e.code;
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code) && gameActive) {
+    e.preventDefault();
+  }
+
+  if (!gameActive) return;
+
+  if (code === "Escape") {
+    showStartScreen();
+    return;
+  }
+
+  if (code === "Space" && !e.repeat) {
+    player.traceOn = !player.traceOn;
+    updateTraceHUD();
+    emitPulse(stylus.x, stylus.y, player.traceOn ? "#38e8ff" : "#98b2cc");
+    return;
+  }
+
+  if (code === "KeyR" && !e.repeat) {
+    resetPlayer();
+    return;
+  }
+
+  keys.add(code);
+});
+
+window.addEventListener("keyup", (e) => {
+  keys.delete(e.code);
+});
+
+window.addEventListener("blur", clearKeys);
+
+// Optional smooth pointer drag support
+let pointerDown = false;
+let pointerTarget = null;
+
+function setPointerTarget(e) {
+  const rect = gameCanvas.getBoundingClientRect();
+  pointerTarget = {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top,
+  };
+}
+
+gameCanvas.addEventListener("pointerdown", (e) => {
+  if (!gameActive) return;
+  pointerDown = true;
+  gameCanvas.focus();
+  setPointerTarget(e);
+});
+
+window.addEventListener("pointermove", (e) => {
+  if (!pointerDown || !gameActive) return;
+  setPointerTarget(e);
+});
+
+window.addEventListener("pointerup", () => {
+  pointerDown = false;
+  pointerTarget = null;
+});
+
+function updateGame(dt) {
+  const precision = keys.has("ShiftLeft") || keys.has("ShiftRight");
+  const accel = precision ? 900 : 1850;
+  const maxSpeed = precision ? 165 : 370;
+
+  let ax = 0;
+  let ay = 0;
+
+  if (keys.has("ArrowLeft") || keys.has("KeyA")) ax -= 1;
+  if (keys.has("ArrowRight") || keys.has("KeyD")) ax += 1;
+  if (keys.has("ArrowUp") || keys.has("KeyW")) ay -= 1;
+  if (keys.has("ArrowDown") || keys.has("KeyS")) ay += 1;
+
+  // Normalize diagonal input
+  if (ax !== 0 || ay !== 0) {
+    const len = Math.hypot(ax, ay);
+    player.vx += (ax / len) * accel * dt;
+    player.vy += (ay / len) * accel * dt;
+    pointerTarget = null;
+  } else if (pointerDown && pointerTarget) {
+    const dx = pointerTarget.x - player.x;
+    const dy = pointerTarget.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 4) {
+      const pull = Math.min(dist * 12, maxSpeed);
+      player.vx += (dx / dist) * pull * dt * 8;
+      player.vy += (dy / dist) * pull * dt * 8;
+    }
+  }
+
+  // Smooth damping
+  const damping = Math.exp(-8.5 * dt);
+  player.vx *= damping;
+  player.vy *= damping;
+
+  // Speed cap
+  const speed = Math.hypot(player.vx, player.vy);
+  if (speed > maxSpeed) {
+    player.vx = (player.vx / speed) * maxSpeed;
+    player.vy = (player.vy / speed) * maxSpeed;
+  }
+
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
+  clampPlayer();
+
+  // Animate character orientation & spin
+  if (speed > 12) {
+    player.angle = Math.atan2(player.vy, player.vx);
+    if (Math.random() < 0.45) {
+      emitSpark(player.x, player.y, player.vx, player.vy, precision ? "#f5b942" : "#38e8ff");
+    }
+  }
+  player.spin += (1.2 + speed * 0.01) * dt;
+
+  updateStylus();
+
+  // Record stylus trail when trace is ON
+  if (player.traceOn) {
+    const last = playerTrail[playerTrail.length - 1];
+    if (!last || Math.hypot(stylus.x - last.x, stylus.y - last.y) > 2.2) {
+      playerTrail.push({ x: stylus.x, y: stylus.y });
+      if (playerTrail.length > MAX_PLAYER_TRAIL) playerTrail.shift();
+    }
+  }
+
+  // Update sparks
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i];
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.life -= dt;
+    if (s.life <= 0) sparks.splice(i, 1);
+  }
+
+  // Update pulses
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const p = pulses[i];
+    p.r += (p.maxR - p.r) * 7 * dt;
+    p.alpha -= 1.8 * dt;
+    if (p.alpha <= 0) pulses.splice(i, 1);
+  }
+}
+
+function drawGame() {
+  gCtx.clearRect(0, 0, gW, gH);
+  drawBlueprintGrid(gCtx, gW, gH, 40, 0.07);
+
+  // Subtle anchor radius ring
+  gCtx.save();
+  gCtx.strokeStyle = "rgba(245, 185, 66, 0.14)";
+  gCtx.setLineDash([6, 6]);
+  gCtx.lineWidth = 1.2;
+  gCtx.beginPath();
+  gCtx.arc(anchor.x, anchor.y, Math.hypot(player.x - anchor.x, player.y - anchor.y), 0, Math.PI * 2);
+  gCtx.stroke();
+  gCtx.restore();
+
+  // Stylus trail
+  if (playerTrail.length > 1) {
+    gCtx.save();
+    gCtx.lineCap = "round";
+    for (let i = 1; i < playerTrail.length; i++) {
+      const ratio = i / playerTrail.length;
+      gCtx.strokeStyle = `rgba(56, 232, 255, ${ratio * 0.78})`;
+      gCtx.lineWidth = 1.5 + ratio * 3;
+      gCtx.beginPath();
+      gCtx.moveTo(playerTrail[i - 1].x, playerTrail[i - 1].y);
+      gCtx.lineTo(playerTrail[i].x, playerTrail[i].y);
+      gCtx.stroke();
+    }
+    gCtx.restore();
+  }
+
+  // Sparks
+  for (const s of sparks) {
+    const a = Math.max(0, s.life / s.maxLife);
+    gCtx.fillStyle = s.color;
+    gCtx.globalAlpha = a * 0.8;
+    gCtx.beginPath();
+    gCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    gCtx.fill();
+  }
+  gCtx.globalAlpha = 1;
+
+  // Pantograph linkage arms
+  const dx = player.x - anchor.x;
+  const dy = player.y - anchor.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const offset = Math.min(54, len * 0.22);
+
+  const jointA = { x: (anchor.x + player.x) * 0.5 + nx * offset, y: (anchor.y + player.y) * 0.5 + ny * offset };
+  const jointB = { x: (player.x + stylus.x) * 0.5 + nx * offset, y: (player.y + stylus.y) * 0.5 + ny * offset };
+
+  const drawBar = (a, b, color, w) => {
+    gCtx.strokeStyle = color;
+    gCtx.lineWidth = w;
+    gCtx.lineCap = "round";
+    gCtx.beginPath();
+    gCtx.moveTo(a.x, a.y);
+    gCtx.lineTo(b.x, b.y);
+    gCtx.stroke();
+  };
+
+  drawBar(anchor, jointA, "rgba(245, 185, 66, 0.72)", 6);
+  drawBar(jointA, player, "rgba(245, 185, 66, 0.72)", 6);
+  drawBar(jointA, jointB, "rgba(56, 232, 255, 0.65)", 5);
+  drawBar(jointB, stylus, "rgba(56, 232, 255, 0.75)", 5);
+  drawBar(player, jointB, "rgba(245, 185, 66, 0.45)", 3.5);
+
+  // Anchor Pivot Base
+  gCtx.save();
+  gCtx.fillStyle = "#0b1f36";
+  gCtx.strokeStyle = "#f5b942";
+  gCtx.lineWidth = 3;
+  gCtx.beginPath();
+  gCtx.arc(anchor.x, anchor.y, 11, 0, Math.PI * 2);
+  gCtx.fill();
+  gCtx.stroke();
+  gCtx.fillStyle = "#f5b942";
+  gCtx.beginPath();
+  gCtx.arc(anchor.x, anchor.y, 4, 0, Math.PI * 2);
+  gCtx.fill();
+  gCtx.restore();
+
+  // Elbow joints
+  for (const j of [jointA, jointB]) {
+    gCtx.fillStyle = "#0b1f36";
+    gCtx.strokeStyle = j === jointA ? "#f5b942" : "#38e8ff";
+    gCtx.lineWidth = 2.2;
+    gCtx.beginPath();
+    gCtx.arc(j.x, j.y, 6, 0, Math.PI * 2);
+    gCtx.fill();
+    gCtx.stroke();
+  }
+
+  // Pulses
+  for (const p of pulses) {
+    gCtx.save();
+    gCtx.strokeStyle = p.color;
+    gCtx.globalAlpha = Math.max(0, p.alpha);
+    gCtx.lineWidth = 2;
+    gCtx.beginPath();
+    gCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    gCtx.stroke();
+    gCtx.restore();
+  }
+
+  // Main Player Character (Kinetic Driver Core)
+  const precision = keys.has("ShiftLeft") || keys.has("ShiftRight");
+  const coreColor = precision ? "#f5b942" : "#38e8ff";
+
+  gCtx.save();
+  gCtx.translate(player.x, player.y);
+
+  // Outer glow
+  const pGlow = gCtx.createRadialGradient(0, 0, 4, 0, 0, 32);
+  pGlow.addColorStop(0, precision ? "rgba(245, 185, 66, 0.48)" : "rgba(56, 232, 255, 0.48)");
+  pGlow.addColorStop(1, "rgba(56, 232, 255, 0)");
+  gCtx.fillStyle = pGlow;
+  gCtx.beginPath();
+  gCtx.arc(0, 0, 32, 0, Math.PI * 2);
+  gCtx.fill();
+
+  // Rotating ring segments
+  gCtx.save();
+  gCtx.rotate(player.spin);
+  gCtx.strokeStyle = coreColor;
+  gCtx.lineWidth = 2.4;
+  gCtx.beginPath();
+  gCtx.arc(0, 0, player.radius + 4, 0.2, Math.PI * 0.85);
+  gCtx.stroke();
+  gCtx.beginPath();
+  gCtx.arc(0, 0, player.radius + 4, Math.PI + 0.2, Math.PI * 1.85);
+  gCtx.stroke();
+  gCtx.restore();
+
+  // Chassis body
+  gCtx.fillStyle = "#081728";
+  gCtx.strokeStyle = coreColor;
+  gCtx.lineWidth = 2.5;
+  gCtx.beginPath();
+  gCtx.arc(0, 0, player.radius, 0, Math.PI * 2);
+  gCtx.fill();
+  gCtx.stroke();
+
+  // Direction indicator chevron
+  gCtx.rotate(player.angle);
+  gCtx.fillStyle = "#ffffff";
+  gCtx.beginPath();
+  gCtx.moveTo(9, 0);
+  gCtx.lineTo(-4, -5);
+  gCtx.lineTo(-2, 0);
+  gCtx.lineTo(-4, 5);
+  gCtx.closePath();
+  gCtx.fill();
+  gCtx.restore();
+
+  // Amplified Stylus Tip
+  gCtx.save();
+  const sGlow = gCtx.createRadialGradient(stylus.x, stylus.y, 2, stylus.x, stylus.y, 24);
+  sGlow.addColorStop(0, player.traceOn ? "rgba(56, 232, 255, 0.95)" : "rgba(152, 178, 204, 0.5)");
+  sGlow.addColorStop(1, "rgba(56, 232, 255, 0)");
+  gCtx.fillStyle = sGlow;
+  gCtx.beginPath();
+  gCtx.arc(stylus.x, stylus.y, 24, 0, Math.PI * 2);
+  gCtx.fill();
+
+  gCtx.fillStyle = player.traceOn ? "#ffffff" : "#98b2cc";
+  gCtx.strokeStyle = player.traceOn ? "#38e8ff" : "#5e768f";
+  gCtx.lineWidth = 2;
+  gCtx.beginPath();
+  gCtx.arc(stylus.x, stylus.y, 6, 0, Math.PI * 2);
+  gCtx.fill();
+  gCtx.stroke();
+  gCtx.restore();
+}
+
+// ============================================
+// Main Loop
+// ============================================
+window.addEventListener("resize", () => {
+  resizeBgCanvas();
+  if (gameActive) resizeGameCanvas();
+});
+
+resizeBgCanvas();
+
+let lastTime = performance.now();
+
+function animate(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  // Background animation
+  bgCtx.clearRect(0, 0, bgW, bgH);
+  drawBlueprintGrid(bgCtx, bgW, bgH, 48, 0.06);
+  drawGear(bgCtx, bgW * 0.14, bgH * 0.22, 62, 16, bgTime * 0.18, "rgba(56, 232, 255, 0.14)");
+  drawGear(bgCtx, bgW * 0.87, bgH * 0.78, 86, 20, -bgTime * 0.13, "rgba(245, 185, 66, 0.14)");
+  drawGear(bgCtx, bgW * 0.84, bgH * 0.2, 42, 12, bgTime * 0.26, "rgba(56, 232, 255, 0.1)");
+  drawBgParticles();
+  if (!gameActive) {
+    drawBgPantograph();
+  }
+  bgTime += 0.014;
+
+  // Active Phase 2 game update & draw
+  if (gameActive) {
+    updateGame(dt);
+    drawGame();
+  }
+
   requestAnimationFrame(animate);
 }
 
-animate();
+requestAnimationFrame(animate);

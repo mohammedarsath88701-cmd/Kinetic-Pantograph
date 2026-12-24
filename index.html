@@ -67,7 +67,7 @@
     </div>
   </main>
 
-  <!-- Minimal Game Screen Placeholder (Ready for Phase 2) -->
+  <!-- Playable Game Screen (Phase 2) -->
   <section id="gameScreen" class="screen" aria-label="Game Arena">
     <header class="hud-bar">
       <button id="backBtn" class="btn-hud" type="button">&larr; Menu</button>
@@ -75,25 +75,28 @@
         <span class="hud-label">LEVEL</span>
         <span id="hudLevel" class="hud-value">1 / 3</span>
       </div>
+      <div class="hud-center">
+        <span class="hud-label">RATIO</span>
+        <span id="hudRatio" class="hud-status">1.5&times;</span>
+      </div>
       <div class="hud-right">
-        <span class="hud-label">STATUS</span>
-        <span class="hud-status">Phase 1 Ready</span>
+        <span class="hud-label">TRACE</span>
+        <span id="hudTrace" class="hud-status">ON</span>
       </div>
     </header>
 
-    <div class="arena-placeholder">
-      <div class="placeholder-card">
-        <div class="pulse-ring" aria-hidden="true"></div>
-        <h2 id="placeholderTitle">Level 1: Calibration</h2>
-        <p>
-          Start screen and animated kinetic background are complete.<br />
-          Core pantograph gameplay will be added in <strong>Phase 2</strong>.
-        </p>
-        <button id="returnMenuBtn" class="btn-primary" type="button">
-          Back to Start Screen
-        </button>
-      </div>
+    <div class="arena-wrapper">
+      <canvas id="gameCanvas" tabindex="0" aria-label="Kinetic Pantograph Game Canvas"></canvas>
+      <div class="arena-badge" id="levelBanner">Level 1: Calibration</div>
     </div>
+
+    <footer class="controls-bar" aria-label="Keyboard Controls">
+      <span><kbd>WASD</kbd> / <kbd>&uarr;&darr;&larr;&rarr;</kbd> Move</span>
+      <span><kbd>Shift</kbd> Precision</span>
+      <span><kbd>Space</kbd> Toggle Trace</span>
+      <span><kbd>R</kbd> Reset</span>
+      <span><kbd>Esc</kbd> Menu</span>
+    </footer>
   </section>
 
   <!-- How to Play Modal -->

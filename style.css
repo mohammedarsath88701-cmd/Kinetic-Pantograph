@@ -263,18 +263,19 @@ body {
   color: var(--amber);
 }
 
-/* Phase 1 Game Screen Placeholder */
+/* Phase 2 Playable Game Screen */
 #gameScreen {
-  justify-content: flex-start;
-  padding: 18px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
 }
 
 .hud-bar {
-  width: min(1040px, 100%);
+  width: min(1100px, 100%);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 18px;
+  padding: 10px 18px;
   border-radius: 14px;
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
@@ -319,65 +320,76 @@ body {
 
 .hud-status {
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--cyan);
 }
 
-.arena-placeholder {
-  flex: 1;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.placeholder-card {
-  position: relative;
-  max-width: 460px;
-  padding: 36px 32px;
-  border-radius: var(--radius-lg);
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  text-align: center;
-  backdrop-filter: blur(12px);
-  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.48);
-}
-
-.placeholder-card h2 {
-  font-size: 1.55rem;
-  margin-bottom: 12px;
-  color: var(--amber);
-}
-
-.placeholder-card p {
-  font-size: 0.95rem;
-  line-height: 1.6;
+.hud-status.off {
   color: var(--text-muted);
-  margin-bottom: 24px;
 }
 
-.pulse-ring {
-  width: 46px;
-  height: 46px;
-  margin: 0 auto 18px;
-  border-radius: 50%;
-  border: 2px solid var(--cyan);
-  box-shadow: 0 0 18px var(--cyan-soft);
-  animation: pulse 2.2s ease-in-out infinite;
+.arena-wrapper {
+  position: relative;
+  flex: 1;
+  width: min(1100px, 100%);
+  min-height: 360px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid rgba(56, 232, 255, 0.34);
+  background: rgba(5, 14, 26, 0.78);
+  box-shadow:
+    0 20px 56px rgba(0, 0, 0, 0.55),
+    inset 0 0 42px rgba(56, 232, 255, 0.06);
 }
 
-@keyframes pulse {
+#gameCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+  cursor: crosshair;
+}
 
-  0%,
-  100% {
-    transform: scale(0.9);
-    opacity: 0.6;
-  }
+.arena-badge {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+  background: rgba(7, 17, 31, 0.82);
+  border: 1px solid rgba(245, 185, 66, 0.35);
+  pointer-events: none;
+}
 
-  50% {
-    transform: scale(1.12);
-    opacity: 1;
-  }
+.controls-bar {
+  width: min(1100px, 100%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 22px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(9, 22, 39, 0.65);
+  border: 1px solid rgba(152, 178, 204, 0.2);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.controls-bar kbd {
+  display: inline-block;
+  padding: 2px 7px;
+  margin-right: 4px;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--cyan);
+  background: rgba(56, 232, 255, 0.1);
+  border: 1px solid rgba(56, 232, 255, 0.32);
+  border-radius: 5px;
 }
 
 /* Modal */
