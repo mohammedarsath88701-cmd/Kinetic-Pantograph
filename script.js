@@ -1,5 +1,5 @@
 // ============================================
-// KINETIC PANTOGRAPH - Phase 1, 2 & 3
+// KINETIC PANTOGRAPH - Phase 14: Grand Synthesis Finale
 // Animated Background, Start Screen, Main
 // Character, Pantograph Kinematics, Controls,
 // Mechanical Gears, Rotating Objects & Puzzles
@@ -65,7 +65,7 @@ const LEVELS = [
     id: 3,
     name: "Grand Synthesis",
     ratio: 2.1,
-    timeLimit: 90,
+    timeLimit: 105,
     nodes: [
       { rx: 0.42, ry: 0.2, r: 19 },
       { rx: 0.68, ry: 0.22, r: 19 },
@@ -79,6 +79,10 @@ const LEVELS = [
       { rx: 0.84, ry: 0.22, r: 40, teeth: 14, speed: 0.84, color: "rgba(56, 232, 255, 0.38)" },
       { rx: 0.88, ry: 0.76, r: 34, teeth: 12, speed: -0.95, color: "rgba(245, 185, 66, 0.4)" },
     ],
+    platforms: [
+      { rx: 0.54, ry: 0.36, w: 86, h: 16, rangeX: 104, rangeY: 0, speed: 1.05, phase: 0.8 },
+      { rx: 0.52, ry: 0.7, w: 82, h: 16, rangeX: 0, rangeY: 72, speed: -1.15, phase: 1.7 },
+    ],
     rotors: [
       { rx: 0.64, ry: 0.48, r: 112, speed: 0.68, color: "rgba(56, 232, 255, 0.38)" },
       { rx: 0.64, ry: 0.48, r: 78, speed: -0.92, color: "rgba(245, 185, 66, 0.36)" },
@@ -88,6 +92,8 @@ const LEVELS = [
       { type: "orbit", rx: 0.64, ry: 0.48, orbitR: 138, r: 14, speed: 1.25, phase: 0 },
       { type: "orbit", rx: 0.64, ry: 0.48, orbitR: 88, r: 13, speed: -1.55, phase: 2.1 },
       { type: "orbit", rx: 0.64, ry: 0.48, orbitR: 48, r: 12, speed: 1.9, phase: 4.2 },
+      { type: "beam", rx: 0.64, ry: 0.48, length: 270, width: 9, speed: 0.62, phase: 0.3 },
+      { type: "beam", rx: 0.64, ry: 0.48, length: 210, width: 8, speed: -0.83, phase: 1.9 },
     ],
   },
 ];
@@ -122,6 +128,7 @@ const bossState = {
   maxHealth: 5,
   hitCooldown: 0,
   exposed: false,
+  wasExposed: false,
   x: 0,
   y: 0,
   targetX: 0,
@@ -315,7 +322,11 @@ function updateObjectiveHUD(message) {
   } else if (selectedLevel === 2) {
     objectiveText.textContent = `Objective: Charge all ${activeNodes.length} Nodes (${activeNodes.filter((n) => n.activated).length}/${activeNodes.length})`;
   } else {
-    objectiveText.textContent = `Objective: Lock all ${activeNodes.length} Nodes`;
+    objectiveText.textContent = next
+      ? `Phase 1/2 · Trace Relay ${next.id} in order (${activeNodes.filter((n) => n.activated).length}/${activeNodes.length})`
+      : bossState.active
+        ? `Phase 2/2 · Strike the exposed core (${bossState.health} hits left)`
+        : "Phase 2/2 · Synthesis core unlocking...";
   }
 }
 
@@ -369,7 +380,7 @@ function initLevelPuzzle() {
   levelCompleted = false;
   gameOver = false;
   hull = MAX_HULL;
-  invulnTimer = selectedLevel === 2 ? 1.8 : 0;
+  invulnTimer = selectedLevel >= 2 ? 1.8 : 0;
   shakeTimer = 0;
   levelElapsed = 0;
   timeRemaining = info.timeLimit || 60;
@@ -381,11 +392,13 @@ function initLevelPuzzle() {
   floatingTexts = [];
   bossState.active = false;
   bossState.defeated = false;
+  bossState.maxHealth = selectedLevel === 3 ? 3 : 5;
   bossState.health = bossState.maxHealth;
   bossState.hitCooldown = 0;
   bossState.exposed = false;
   bossState.wasExposed = false;
   bossHud.hidden = true;
+  bossHud.querySelector(".boss-label").textContent = "GEARWARDEN CORE";
   levelOverlay.hidden = true;
   hudTime.textContent = formatTime(timeRemaining);
   hudTime.classList.remove("urgent");
@@ -433,6 +446,7 @@ function initLevelPuzzle() {
 function updateBossHUD() {
   bossHealthText.textContent = `${bossState.health} / ${bossState.maxHealth}`;
   bossHealthFill.style.width = `${(bossState.health / bossState.maxHealth) * 100}%`;
+  bossHealthTrack.setAttribute("aria-valuemax", String(bossState.maxHealth));
   bossHealthTrack.setAttribute("aria-valuenow", String(bossState.health));
 }
 
@@ -453,6 +467,20 @@ function beginLevelTwoBoss() {
   playSfx("warn");
 }
 
+function beginLevelThreeCore() {
+  if (bossState.active || selectedLevel !== 3) return;
+  bossState.active = true;
+  bossState.x = gW * 0.64;
+  bossState.y = gH * 0.48;
+  bossState.targetX = bossState.x + 52;
+  bossState.targetY = bossState.y;
+  bossHud.querySelector(".boss-label").textContent = "SYNTHESIS CORE";
+  bossHud.hidden = false;
+  updateBossHUD();
+  updateObjectiveHUD("Final mission: strike the core only during its brief gold window!");
+  playSfx("warn");
+}
+
 function triggerLevelComplete() {
   levelCompleted = true;
   playSfx("win");
@@ -462,7 +490,9 @@ function triggerLevelComplete() {
   hudScore.textContent = String(levelScore);
   saveBestScore();
 
-  const stars = levelElapsed <= 15 ? 3 : levelElapsed <= 30 ? 2 : 1;
+  const stars = selectedLevel === 3
+    ? levelElapsed <= 45 ? 3 : levelElapsed <= 75 ? 2 : 1
+    : levelElapsed <= 15 ? 3 : levelElapsed <= 30 ? 2 : 1;
   overlayStars.textContent = "\u2605".repeat(stars) + "\u2606".repeat(3 - stars);
   statTime.textContent = formatTime(levelElapsed);
   statScore.textContent = String(levelScore);
@@ -1030,18 +1060,23 @@ function updateGame(dt) {
   if (shakeTimer > 0) shakeTimer -= dt;
   if (bossState.hitCooldown > 0) bossState.hitCooldown -= dt;
   if (bossState.active && !bossState.defeated) {
-    const cycle = mechTime % 3.6;
-    bossState.exposed = cycle < 1.2;
-    bossState.x = gW * 0.62;
+    const finalCore = selectedLevel === 3;
+    const cycle = mechTime % (finalCore ? 3.4 : 3.6);
+    bossState.exposed = cycle < (finalCore ? 0.82 : 1.2);
+    bossState.x = gW * (finalCore ? 0.64 : 0.62);
     bossState.y = gH * 0.48;
-    const targetAngle = mechTime * 1.65;
+    const targetAngle = mechTime * (finalCore ? 2.45 : 1.65);
     bossState.targetX = bossState.x + Math.cos(targetAngle) * 52;
     bossState.targetY = bossState.y + Math.sin(targetAngle) * 52;
     if (bossState.exposed !== bossState.wasExposed) {
       bossState.wasExposed = bossState.exposed;
-      updateObjectiveHUD(bossState.exposed
-        ? "CORE OPEN — Strike the moving weak point!"
-        : "CORE SEALED — Evade the orbiting saws!");
+      updateObjectiveHUD(finalCore
+        ? bossState.exposed
+          ? `CORE EXPOSED — Strike now! ${bossState.health} hits left.`
+          : `CORE SHIELDED — Track its orbit. ${bossState.health} hits left.`
+        : bossState.exposed
+          ? "CORE OPEN — Strike the moving weak point!"
+          : "CORE SEALED — Evade the orbiting saws!");
     }
   }
 
@@ -1087,7 +1122,16 @@ function updateGame(dt) {
   // Update orbiting & patrolling enemy hazards & check collisions
   for (const h of activeHazards) {
     const angle = mechTime * h.speed + h.phase;
-    if (h.type === "patrol") {
+    if (h.type === "beam") {
+      h.x = h.rx * gW;
+      h.y = h.ry * gH;
+      h.angle = angle;
+      const halfLength = h.length / 2;
+      h.x1 = h.x - Math.cos(angle) * halfLength;
+      h.y1 = h.y - Math.sin(angle) * halfLength;
+      h.x2 = h.x + Math.cos(angle) * halfLength;
+      h.y2 = h.y + Math.sin(angle) * halfLength;
+    } else if (h.type === "patrol") {
       h.x = h.rx * gW + Math.sin(angle) * (h.rangeX || 120);
       h.y = h.ry * gH + Math.cos(angle) * (h.rangeY || 0);
     } else {
@@ -1096,8 +1140,22 @@ function updateGame(dt) {
     }
 
     if (!levelCompleted && !gameOver && invulnTimer <= 0) {
-      const hitPlayer = Math.hypot(player.x - h.x, player.y - h.y) <= player.radius + h.r - 3;
-      const hitStylus = Math.hypot(stylus.x - h.x, stylus.y - h.y) <= 8 + h.r - 2;
+      let hitPlayer;
+      let hitStylus;
+      if (h.type === "beam") {
+        const dx = h.x2 - h.x1;
+        const dy = h.y2 - h.y1;
+        const lengthSquared = dx * dx + dy * dy;
+        const distanceToBeam = (point) => {
+          const t = Math.max(0, Math.min(1, ((point.x - h.x1) * dx + (point.y - h.y1) * dy) / lengthSquared));
+          return Math.hypot(point.x - (h.x1 + t * dx), point.y - (h.y1 + t * dy));
+        };
+        hitPlayer = distanceToBeam(player) <= player.radius + h.width / 2;
+        hitStylus = distanceToBeam(stylus) <= 8 + h.width / 2;
+      } else {
+        hitPlayer = Math.hypot(player.x - h.x, player.y - h.y) <= player.radius + h.r - 3;
+        hitStylus = Math.hypot(stylus.x - h.x, stylus.y - h.y) <= 8 + h.r - 2;
+      }
       if (hitPlayer || hitStylus) {
         hull = Math.max(0, hull - 1);
         levelScore = Math.max(0, levelScore - 50);
@@ -1213,8 +1271,8 @@ function updateGame(dt) {
       const ny = node.ry * gH;
       const dist = Math.hypot(stylus.x - nx, stylus.y - ny);
       if (dist <= node.r + 12) {
-        // Level 1 requires sequential calibration (1 -> 2 -> 3)
-        if (selectedLevel === 1 && nextTarget && node.id !== nextTarget.id) {
+        // Levels 1 and 3 require the relay nodes in sequence.
+        if ((selectedLevel === 1 || selectedLevel === 3) && nextTarget && node.id !== nextTarget.id) {
           if (outOfOrderCooldown <= 0) {
             outOfOrderCooldown = 0.7;
             playSfx("warn");
@@ -1223,8 +1281,15 @@ function updateGame(dt) {
           }
           continue;
         }
-        // Level 2 requires holding stylus on each node to charge it (faster when on a moving platform)
-        if (selectedLevel === 2) {
+        if (selectedLevel === 3 && !player.traceOn) {
+          if (outOfOrderCooldown <= 0) {
+            outOfOrderCooldown = 0.7;
+            updateObjectiveHUD("Trace is OFF — enable it to charge the relay!");
+          }
+          continue;
+        }
+        // Levels 2 and 3 require holding the stylus on each relay to charge it.
+        if (selectedLevel >= 2) {
           const chargeRate = onPlatformBoost ? 0.35 : 0.65;
           node.charge = Math.min(1, node.charge + dt / chargeRate);
           if (node.charge < 1) continue;
@@ -1243,7 +1308,7 @@ function updateGame(dt) {
           const ang = (k / 10) * Math.PI * 2;
           emitSpark(nx, ny, -Math.cos(ang) * 260, -Math.sin(ang) * 260, "#f5b942");
         }
-      } else if (selectedLevel === 2 && node.charge > 0) {
+      } else if (selectedLevel >= 2 && node.charge > 0) {
         node.charge = Math.max(0, node.charge - dt * 0.6);
       }
     }
@@ -1252,6 +1317,8 @@ function updateGame(dt) {
       if (activeNodes.every((n) => n.activated)) {
         if (selectedLevel === 2) {
           beginLevelTwoBoss();
+        } else if (selectedLevel === 3) {
+          beginLevelThreeCore();
         } else {
           triggerLevelComplete();
         }
@@ -1415,8 +1482,35 @@ function drawArenaMechanisms() {
     gCtx.fillText(active ? "\u2713" : String(node.id), nx, ny + 0.5);
     gCtx.restore();
   }
+  // Rotating laser rails (Level 3)
+  for (const h of activeHazards) {
+    if (h.type !== "beam") continue;
+    gCtx.save();
+    gCtx.lineCap = "round";
+    gCtx.strokeStyle = "rgba(255, 82, 108, 0.2)";
+    gCtx.lineWidth = h.width + 12;
+    gCtx.beginPath();
+    gCtx.moveTo(h.x1, h.y1);
+    gCtx.lineTo(h.x2, h.y2);
+    gCtx.stroke();
+    gCtx.strokeStyle = "#ff526c";
+    gCtx.lineWidth = h.width;
+    gCtx.beginPath();
+    gCtx.moveTo(h.x1, h.y1);
+    gCtx.lineTo(h.x2, h.y2);
+    gCtx.stroke();
+    for (const [x, y] of [[h.x1, h.y1], [h.x2, h.y2]]) {
+      gCtx.fillStyle = "#fff1f4";
+      gCtx.beginPath();
+      gCtx.arc(x, y, h.width * 0.7, 0, Math.PI * 2);
+      gCtx.fill();
+    }
+    gCtx.restore();
+  }
+
   // Interactive enemy obstacles (orbiting saw drones)
   for (const h of activeHazards) {
+    if (h.type === "beam") continue;
     gCtx.save();
     gCtx.translate(h.x, h.y);
     gCtx.rotate(mechTime * 4.5 * Math.sign(h.speed || 1));
