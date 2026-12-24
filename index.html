@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KINETIC PANTOGRAPH</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <!-- Animated 2D Background Canvas -->
+  <canvas id="bgCanvas" aria-hidden="true"></canvas>
+
+  <!-- Subtle Blueprint Vignette Overlay -->
+  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- START SCREEN (Phase 1) -->
+  <main id="startScreen" class="screen active">
+    <div class="hero-card">
+      <div class="badge">PHASE 1 &bull; 3-LEVEL 2D MECHANISM</div>
+
+      <h1 class="game-title">
+        <span class="title-top">KINETIC</span>
+        <span class="title-bottom">PANTOGRAPH</span>
+      </h1>
+
+      <p class="tagline">
+        Align the linkages. Amplify every motion. Trace your path through three precision-engineered levels.
+      </p>
+
+      <!-- Exactly 3 Levels Preview / Selector -->
+      <section class="level-strip" aria-label="Game Levels">
+        <button class="level-card selected" data-level="1" type="button">
+          <span class="level-num">01</span>
+          <span class="level-name">Calibration</span>
+          <span class="level-meta">Unlocked</span>
+        </button>
+
+        <button class="level-card" data-level="2" type="button">
+          <span class="level-num">02</span>
+          <span class="level-name">Harmonic Ratio</span>
+          <span class="level-meta">Level 2 of 3</span>
+        </button>
+
+        <button class="level-card" data-level="3" type="button">
+          <span class="level-num">03</span>
+          <span class="level-name">Grand Synthesis</span>
+          <span class="level-meta">Final Level</span>
+        </button>
+      </section>
+
+      <div class="actions">
+        <button id="startBtn" class="btn-primary" type="button">
+          <span class="btn-icon">&#9654;</span>
+          Start Game
+        </button>
+        <button id="howToBtn" class="btn-secondary" type="button">
+          How to Play
+        </button>
+      </div>
+
+      <footer class="card-footer">
+        <span>HTML5 &bull; CSS3 &bull; Vanilla JavaScript</span>
+        <span>Total Levels: <strong>3</strong></span>
+      </footer>
+    </div>
+  </main>
+
+  <!-- Minimal Game Screen Placeholder (Ready for Phase 2) -->
+  <section id="gameScreen" class="screen" aria-label="Game Arena">
+    <header class="hud-bar">
+      <button id="backBtn" class="btn-hud" type="button">&larr; Menu</button>
+      <div class="hud-center">
+        <span class="hud-label">LEVEL</span>
+        <span id="hudLevel" class="hud-value">1 / 3</span>
+      </div>
+      <div class="hud-right">
+        <span class="hud-label">STATUS</span>
+        <span class="hud-status">Phase 1 Ready</span>
+      </div>
+    </header>
+
+    <div class="arena-placeholder">
+      <div class="placeholder-card">
+        <div class="pulse-ring" aria-hidden="true"></div>
+        <h2 id="placeholderTitle">Level 1: Calibration</h2>
+        <p>
+          Start screen and animated kinetic background are complete.<br />
+          Core pantograph gameplay will be added in <strong>Phase 2</strong>.
+        </p>
+        <button id="returnMenuBtn" class="btn-primary" type="button">
+          Back to Start Screen
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- How to Play Modal -->
+  <div id="howToModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="howToHeading" hidden>
+    <div class="modal-box">
+      <h2 id="howToHeading">How to Play</h2>
+      <ul class="instructions-list">
+        <li><strong>Control the Driver:</strong> Move the anchor arm to guide the connected pantograph linkages.</li>
+        <li><strong>Match the Pattern:</strong> The scaled stylus mirrors your motion to trace target paths.</li>
+        <li><strong>3 Precision Levels:</strong> Progress from <em>Calibration</em> (1) to <em>Harmonic Ratio</em> (2)
+          and <em>Grand Synthesis</em> (3).</li>
+      </ul>
+      <p class="modal-note">Note: This is Phase 1 (project setup, background &amp; start screen). Interactive level
+        mechanics arrive in Phase 2.</p>
+      <button id="closeModalBtn" class="btn-primary" type="button">Got It</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+
+</html>
