@@ -104,12 +104,27 @@
         <span id="hudTrace" class="hud-status">ON</span>
       </div>
       <button id="audioToggleBtn" class="btn-hud" type="button" title="Toggle Sound & Music">&#128266; Audio</button>
+      <button id="pauseBtn" class="btn-hud" type="button" title="Pause Game (P / Esc)">&#10074;&#10074; Pause</button>
     </header>
 
     <div class="arena-wrapper">
       <canvas id="gameCanvas" tabindex="0" aria-label="Kinetic Pantograph Game Canvas"></canvas>
       <div class="arena-badge" id="levelBanner">Level 1: Calibration</div>
       <div class="objective-pill" id="objectiveText">Objective: Lock Node 1</div>
+
+      <!-- Phase 8 Pause Menu Overlay -->
+      <div id="pauseOverlay" class="level-overlay" hidden>
+        <div class="overlay-card">
+          <span class="badge">GAME PAUSED</span>
+          <h2>Paused</h2>
+          <p>Take a breather. Your progress in this level is held.</p>
+          <div class="actions">
+            <button id="resumeBtn" class="btn-primary" type="button">&#9654; Resume</button>
+            <button id="restartBtn" class="btn-secondary" type="button">&#8635; Restart</button>
+            <button id="pauseMenuBtn" class="btn-secondary" type="button">Menu</button>
+          </div>
+        </div>
+      </div>
 
       <!-- Phase 3/4 Level Complete Overlay -->
       <div id="levelOverlay" class="level-overlay" hidden>

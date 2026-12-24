@@ -84,6 +84,7 @@ const LEVELS = [
 
 let selectedLevel = 1;
 let gameActive = false;
+let isPaused = false;
 let levelCompleted = false;
 let gameOver = false;
 let hull = 3;
@@ -119,6 +120,11 @@ const hudCombo = document.getElementById("hudCombo");
 const hudHull = document.getElementById("hudHull");
 const hudTrace = document.getElementById("hudTrace");
 const audioToggleBtn = document.getElementById("audioToggleBtn");
+const pauseBtn = document.getElementById("pauseBtn");
+const pauseOverlay = document.getElementById("pauseOverlay");
+const resumeBtn = document.getElementById("resumeBtn");
+const restartBtn = document.getElementById("restartBtn");
+const pauseMenuBtn = document.getElementById("pauseMenuBtn");
 const levelBanner = document.getElementById("levelBanner");
 const objectiveText = document.getElementById("objectiveText");
 const levelCards = document.querySelectorAll(".level-card");
@@ -214,7 +220,7 @@ const MUSIC_NOTES = [220, 261.63, 329.63, 293.66, 220, 261.63, 392.0, 329.63];
 function startMusicLoop() {
   if (musicInterval || !audioEnabled) return;
   musicInterval = setInterval(() => {
-    if (!audioEnabled || !gameActive || levelCompleted || gameOver) return;
+    if (!audioEnabled || !gameActive || isPaused || levelCompleted || gameOver) return;
     const freq = MUSIC_NOTES[musicStep % MUSIC_NOTES.length];
     playTone(freq, 0.32, "sine", 0.022);
     if (musicStep % 2 === 0) {
@@ -416,6 +422,36 @@ replayLevelBtn.addEventListener("click", () => {
   gameCanvas.focus();
 });
 
+function pauseGame() {
+  if (!gameActive || levelCompleted || gameOver || isPaused) return;
+  isPaused = true;
+  clearKeys();
+  pauseOverlay.hidden = false;
+  playSfx("click");
+}
+
+function resumeGame() {
+  if (!isPaused) return;
+  isPaused = false;
+  pauseOverlay.hidden = true;
+  playSfx("click");
+  gameCanvas.focus();
+}
+
+function restartCurrentLevel() {
+  isPaused = false;
+  pauseOverlay.hidden = true;
+  initLevelPuzzle();
+  resetPlayer();
+  playSfx("click");
+  gameCanvas.focus();
+}
+
+if (pauseBtn) pauseBtn.addEventListener("click", () => (isPaused ? resumeGame() : pauseGame()));
+if (resumeBtn) resumeBtn.addEventListener("click", resumeGame);
+if (restartBtn) restartBtn.addEventListener("click", restartCurrentLevel);
+if (pauseMenuBtn) pauseMenuBtn.addEventListener("click", showStartScreen);
+
 function showGameScreen() {
   const info = LEVELS[selectedLevel - 1];
   hudLevel.textContent = `${info.id} / ${TOTAL_LEVELS}`;
@@ -425,6 +461,8 @@ function showGameScreen() {
   startScreen.classList.remove("active");
   gameScreen.classList.add("active");
   gameActive = true;
+  isPaused = false;
+  pauseOverlay.hidden = true;
 
   resizeGameCanvas();
   initLevelPuzzle();
@@ -438,6 +476,8 @@ function showGameScreen() {
 
 function showStartScreen() {
   gameActive = false;
+  isPaused = false;
+  pauseOverlay.hidden = true;
   levelOverlay.hidden = true;
   stopMusicLoop();
   clearKeys();
@@ -768,10 +808,18 @@ window.addEventListener("keydown", (e) => {
 
   if (!gameActive) return;
 
-  if (code === "Escape") {
-    showStartScreen();
+  if (code === "Escape" || (code === "KeyP" && !e.repeat)) {
+    if (levelCompleted || gameOver) {
+      showStartScreen();
+    } else if (isPaused) {
+      resumeGame();
+    } else {
+      pauseGame();
+    }
     return;
   }
+
+  if (isPaused) return;
 
   if (code === "Space" && !e.repeat) {
     player.traceOn = !player.traceOn;
@@ -1426,9 +1474,11 @@ function animate(now) {
   }
   bgTime += 0.014;
 
-  // Active Phase 2 game update & draw
+  // Active Phase 2-8 game update & draw
   if (gameActive) {
-    updateGame(dt);
+    if (!isPaused) {
+      updateGame(dt);
+    }
     drawGame();
   }
 
