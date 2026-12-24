@@ -74,7 +74,10 @@ let selectedLevel = 1;
 let gameActive = false;
 let levelCompleted = false;
 let mechTime = 0;
+let levelElapsed = 0;
+let levelScore = 0;
 let activeNodes = [];
+let outOfOrderCooldown = 0;
 
 // DOM Elements
 const startScreen = document.getElementById("startScreen");
@@ -87,13 +90,19 @@ const howToModal = document.getElementById("howToModal");
 const hudLevel = document.getElementById("hudLevel");
 const hudRatio = document.getElementById("hudRatio");
 const hudNodes = document.getElementById("hudNodes");
+const hudTime = document.getElementById("hudTime");
+const hudScore = document.getElementById("hudScore");
 const hudTrace = document.getElementById("hudTrace");
 const levelBanner = document.getElementById("levelBanner");
+const objectiveText = document.getElementById("objectiveText");
 const levelCards = document.querySelectorAll(".level-card");
 const levelOverlay = document.getElementById("levelOverlay");
 const overlayBadge = document.getElementById("overlayBadge");
 const overlayTitle = document.getElementById("overlayTitle");
+const overlayStars = document.getElementById("overlayStars");
 const overlayText = document.getElementById("overlayText");
+const statTime = document.getElementById("statTime");
+const statScore = document.getElementById("statScore");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
 const replayLevelBtn = document.getElementById("replayLevelBtn");
 
@@ -108,15 +117,47 @@ levelCards.forEach((card) => {
   });
 });
 
+function formatTime(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+}
+
+function getNextTargetNode() {
+  return activeNodes.find((n) => !n.activated) || null;
+}
+
+function updateObjectiveHUD(message) {
+  if (message) {
+    objectiveText.textContent = message;
+    return;
+  }
+  const next = getNextTargetNode();
+  if (!next) {
+    objectiveText.textContent = "Objective: Complete!";
+  } else if (selectedLevel === 1) {
+    objectiveText.textContent = `Objective: Lock Node ${next.id} (${activeNodes.filter((n) => n.activated).length}/${activeNodes.length})`;
+  } else {
+    objectiveText.textContent = `Objective: Lock all ${activeNodes.length} Nodes`;
+  }
+}
+
 function updateNodesHUD() {
   const done = activeNodes.filter((n) => n.activated).length;
   hudNodes.textContent = `${done} / ${activeNodes.length}`;
+  hudScore.textContent = String(levelScore);
+  updateObjectiveHUD();
 }
 
 function initLevelPuzzle() {
   const info = LEVELS[selectedLevel - 1];
   levelCompleted = false;
+  levelElapsed = 0;
+  levelScore = 0;
+  outOfOrderCooldown = 0;
   levelOverlay.hidden = true;
+  hudTime.textContent = "00:00";
   activeNodes = info.nodes.map((n, idx) => ({
     id: idx + 1,
     rx: n.rx,
@@ -130,6 +171,15 @@ function initLevelPuzzle() {
 
 function triggerLevelComplete() {
   levelCompleted = true;
+  const timeBonus = Math.max(0, Math.round(300 - levelElapsed * 6));
+  levelScore += timeBonus;
+  hudScore.textContent = String(levelScore);
+
+  const stars = levelElapsed <= 15 ? 3 : levelElapsed <= 30 ? 2 : 1;
+  overlayStars.textContent = "\u2605".repeat(stars) + "\u2606".repeat(3 - stars);
+  statTime.textContent = formatTime(levelElapsed);
+  statScore.textContent = String(levelScore);
+
   const isFinal = selectedLevel >= TOTAL_LEVELS;
   overlayBadge.textContent = isFinal ? "ALL 3 LEVELS COMPLETE" : "MECHANISM SYNCED";
   overlayTitle.textContent = isFinal
@@ -137,7 +187,7 @@ function triggerLevelComplete() {
     : `Level ${selectedLevel} Complete!`;
   overlayText.textContent = isFinal
     ? "You mastered every gear ratio and locked all kinetic nodes across all 3 levels."
-    : `Proceed to Level ${selectedLevel + 1}: ${LEVELS[selectedLevel].name}.`;
+    : `Calibration time bonus: +${timeBonus}. Next: Level ${selectedLevel + 1} (${LEVELS[selectedLevel].name}).`;
   nextLevelBtn.textContent = isFinal ? "Back to Menu" : "Next Level \u2192";
   levelOverlay.hidden = false;
 }
@@ -627,12 +677,17 @@ function updateGame(dt) {
     }
   }
 
-  // Phase 3: Advance mechanical clock & check puzzle node activation
+  // Phase 3 & 4: Advance mechanical clock, timer & check puzzle node activation
   const doneCount = activeNodes.filter((n) => n.activated).length;
   const speedBoost = 1 + doneCount * 0.22;
   mechTime += dt * speedBoost;
+  if (outOfOrderCooldown > 0) outOfOrderCooldown -= dt;
 
   if (!levelCompleted && activeNodes.length > 0) {
+    levelElapsed += dt;
+    hudTime.textContent = formatTime(levelElapsed);
+
+    const nextTarget = getNextTargetNode();
     let newlyActivated = false;
     for (const node of activeNodes) {
       if (node.activated) continue;
@@ -640,7 +695,17 @@ function updateGame(dt) {
       const ny = node.ry * gH;
       const dist = Math.hypot(stylus.x - nx, stylus.y - ny);
       if (dist <= node.r + 12) {
+        // Level 1 requires sequential calibration (1 -> 2 -> 3)
+        if (selectedLevel === 1 && nextTarget && node.id !== nextTarget.id) {
+          if (outOfOrderCooldown <= 0) {
+            outOfOrderCooldown = 0.7;
+            emitPulse(nx, ny, "#ff6b6b");
+            updateObjectiveHUD(`Lock Node ${nextTarget.id} first!`);
+          }
+          continue;
+        }
         node.activated = true;
+        levelScore += 100;
         newlyActivated = true;
         emitPulse(nx, ny, "#f5b942");
         for (let k = 0; k < 10; k++) {
