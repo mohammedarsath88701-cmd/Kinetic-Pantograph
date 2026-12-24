@@ -44,6 +44,12 @@ const LEVELS = [
       { rx: 0.28, ry: 0.22, r: 42, teeth: 14, speed: 0.65, color: "rgba(245, 185, 66, 0.42)" },
       { rx: 0.36, ry: 0.32, r: 28, teeth: 10, speed: -0.98, color: "rgba(56, 232, 255, 0.38)" },
       { rx: 0.84, ry: 0.28, r: 38, teeth: 12, speed: 0.75, color: "rgba(245, 185, 66, 0.36)" },
+      { rx: 0.78, ry: 0.74, r: 36, teeth: 12, speed: -0.88, color: "rgba(56, 232, 255, 0.4)" },
+      { rx: 0.86, ry: 0.66, r: 22, teeth: 8, speed: 1.4, color: "rgba(245, 185, 66, 0.44)" },
+    ],
+    platforms: [
+      { rx: 0.56, ry: 0.32, w: 96, h: 18, rangeX: 90, rangeY: 0, speed: 0.85, phase: 0 },
+      { rx: 0.42, ry: 0.68, w: 96, h: 18, rangeX: 0, rangeY: 64, speed: 0.95, phase: 1.5 },
     ],
     rotors: [
       { rx: 0.62, ry: 0.48, r: 96, speed: 0.6, color: "rgba(56, 232, 255, 0.36)" },
@@ -106,6 +112,7 @@ let bestScore = Number(localStorage.getItem("kinetic_pantograph_best") || 0);
 let activeNodes = [];
 let activeHazards = [];
 let activeBonuses = [];
+let activePlatforms = [];
 let floatingTexts = [];
 let outOfOrderCooldown = 0;
 
@@ -374,6 +381,14 @@ function initLevelPuzzle() {
     ...h,
     x: h.rx * gW,
     y: h.ry * gH,
+  }));
+  activePlatforms = (info.platforms || []).map((p) => ({
+    ...p,
+    x: p.rx * gW,
+    y: p.ry * gH,
+    vx: 0,
+    vy: 0,
+    engaged: false,
   }));
   activeBonuses = [
     { rx: 0.48, ry: 0.44, r: 12, collected: false, phase: 0 },
@@ -973,6 +988,30 @@ function updateGame(dt) {
     if (ft.life <= 0) floatingTexts.splice(i, 1);
   }
 
+  // Update moving platforms & apply mechanical drift interaction
+  let onPlatformBoost = false;
+  for (const p of activePlatforms) {
+    const prevX = p.x;
+    const prevY = p.y;
+    const a = mechTime * p.speed + p.phase;
+    p.x = p.rx * gW + Math.sin(a) * (p.rangeX || 0);
+    p.y = p.ry * gH + Math.sin(a) * (p.rangeY || 0);
+    p.vx = dt > 0 ? (p.x - prevX) / dt : 0;
+    p.vy = dt > 0 ? (p.y - prevY) / dt : 0;
+
+    const halfW = p.w / 2;
+    const halfH = p.h / 2;
+    const playerOn = Math.abs(player.x - p.x) <= halfW + player.radius * 0.5 && Math.abs(player.y - p.y) <= halfH + player.radius * 0.5;
+    const stylusOn = Math.abs(stylus.x - p.x) <= halfW + 8 && Math.abs(stylus.y - p.y) <= halfH + 8;
+    p.engaged = playerOn || stylusOn;
+    if (playerOn) {
+      player.x += p.vx * dt * 0.55;
+      player.y += p.vy * dt * 0.55;
+      clampPlayer();
+    }
+    if (p.engaged) onPlatformBoost = true;
+  }
+
   // Update orbiting & patrolling enemy hazards & check collisions
   for (const h of activeHazards) {
     const angle = mechTime * h.speed + h.phase;
@@ -1070,9 +1109,10 @@ function updateGame(dt) {
           }
           continue;
         }
-        // Level 2 requires holding stylus on each node to charge it
+        // Level 2 requires holding stylus on each node to charge it (faster when on a moving platform)
         if (selectedLevel === 2) {
-          node.charge = Math.min(1, node.charge + dt / 0.65);
+          const chargeRate = onPlatformBoost ? 0.35 : 0.65;
+          node.charge = Math.min(1, node.charge + dt / chargeRate);
           if (node.charge < 1) continue;
         }
         node.activated = true;
@@ -1165,6 +1205,40 @@ function drawArenaMechanisms() {
     gCtx.beginPath();
     gCtx.arc(rotor.r, 0, 4, 0, Math.PI * 2);
     gCtx.arc(-rotor.r, 0, 4, 0, Math.PI * 2);
+    gCtx.fill();
+    gCtx.restore();
+  }
+
+  // Moving mechanical shuttle platforms (Level 2+)
+  for (const p of activePlatforms) {
+    gCtx.save();
+    // Guide rail line
+    const cx = p.rx * gW;
+    const cy = p.ry * gH;
+    gCtx.strokeStyle = "rgba(245, 185, 66, 0.2)";
+    gCtx.lineWidth = 2;
+    gCtx.setLineDash([6, 6]);
+    gCtx.beginPath();
+    gCtx.moveTo(cx - (p.rangeX || 0), cy - (p.rangeY || 0));
+    gCtx.lineTo(cx + (p.rangeX || 0), cy + (p.rangeY || 0));
+    gCtx.stroke();
+    gCtx.setLineDash([]);
+
+    // Platform body
+    gCtx.translate(p.x, p.y);
+    gCtx.fillStyle = p.engaged ? "rgba(56, 232, 255, 0.28)" : "rgba(18, 44, 74, 0.85)";
+    gCtx.strokeStyle = p.engaged ? "#38e8ff" : "#f5b942";
+    gCtx.lineWidth = 2;
+    gCtx.beginPath();
+    gCtx.rect(-p.w / 2, -p.h / 2, p.w, p.h);
+    gCtx.fill();
+    gCtx.stroke();
+
+    // End rivets
+    gCtx.fillStyle = p.engaged ? "#ffffff" : "#f5b942";
+    gCtx.beginPath();
+    gCtx.arc(-p.w / 2 + 8, 0, 2.5, 0, Math.PI * 2);
+    gCtx.arc(p.w / 2 - 8, 0, 2.5, 0, Math.PI * 2);
     gCtx.fill();
     gCtx.restore();
   }
