@@ -1,19 +1,80 @@
 // ============================================
-// KINETIC PANTOGRAPH - Phase 1 & Phase 2
+// KINETIC PANTOGRAPH - Phase 1, 2 & 3
 // Animated Background, Start Screen, Main
-// Character, Pantograph Kinematics & Controls
+// Character, Pantograph Kinematics, Controls,
+// Mechanical Gears, Rotating Objects & Puzzles
 // ============================================
 
 const TOTAL_LEVELS = 3;
 
 const LEVELS = [
-  { id: 1, name: "Calibration", ratio: 1.5 },
-  { id: 2, name: "Harmonic Ratio", ratio: 1.8 },
-  { id: 3, name: "Grand Synthesis", ratio: 2.1 },
+  {
+    id: 1,
+    name: "Calibration",
+    ratio: 1.5,
+    nodes: [
+      { rx: 0.52, ry: 0.34, r: 22 },
+      { rx: 0.72, ry: 0.52, r: 22 },
+      { rx: 0.58, ry: 0.74, r: 22 },
+    ],
+    gears: [
+      { rx: 0.78, ry: 0.24, r: 44, teeth: 14, speed: 0.55, color: "rgba(245, 185, 66, 0.42)" },
+      { rx: 0.87, ry: 0.35, r: 30, teeth: 10, speed: -0.82, color: "rgba(56, 232, 255, 0.36)" },
+    ],
+    rotors: [
+      { rx: 0.62, ry: 0.52, r: 78, speed: 0.45, color: "rgba(56, 232, 255, 0.35)" },
+    ],
+  },
+  {
+    id: 2,
+    name: "Harmonic Ratio",
+    ratio: 1.8,
+    nodes: [
+      { rx: 0.44, ry: 0.24, r: 20 },
+      { rx: 0.72, ry: 0.28, r: 20 },
+      { rx: 0.82, ry: 0.64, r: 20 },
+      { rx: 0.54, ry: 0.72, r: 20 },
+    ],
+    gears: [
+      { rx: 0.28, ry: 0.22, r: 42, teeth: 14, speed: 0.65, color: "rgba(245, 185, 66, 0.42)" },
+      { rx: 0.36, ry: 0.32, r: 28, teeth: 10, speed: -0.98, color: "rgba(56, 232, 255, 0.38)" },
+      { rx: 0.84, ry: 0.28, r: 38, teeth: 12, speed: 0.75, color: "rgba(245, 185, 66, 0.36)" },
+    ],
+    rotors: [
+      { rx: 0.62, ry: 0.48, r: 96, speed: 0.6, color: "rgba(56, 232, 255, 0.36)" },
+      { rx: 0.62, ry: 0.48, r: 62, speed: -0.85, color: "rgba(245, 185, 66, 0.34)" },
+    ],
+  },
+  {
+    id: 3,
+    name: "Grand Synthesis",
+    ratio: 2.1,
+    nodes: [
+      { rx: 0.42, ry: 0.2, r: 19 },
+      { rx: 0.68, ry: 0.22, r: 19 },
+      { rx: 0.86, ry: 0.44, r: 19 },
+      { rx: 0.74, ry: 0.76, r: 19 },
+      { rx: 0.46, ry: 0.68, r: 19 },
+    ],
+    gears: [
+      { rx: 0.24, ry: 0.2, r: 46, teeth: 16, speed: 0.72, color: "rgba(245, 185, 66, 0.44)" },
+      { rx: 0.33, ry: 0.3, r: 28, teeth: 10, speed: -1.15, color: "rgba(56, 232, 255, 0.4)" },
+      { rx: 0.84, ry: 0.22, r: 40, teeth: 14, speed: 0.84, color: "rgba(56, 232, 255, 0.38)" },
+      { rx: 0.88, ry: 0.76, r: 34, teeth: 12, speed: -0.95, color: "rgba(245, 185, 66, 0.4)" },
+    ],
+    rotors: [
+      { rx: 0.64, ry: 0.48, r: 112, speed: 0.68, color: "rgba(56, 232, 255, 0.38)" },
+      { rx: 0.64, ry: 0.48, r: 78, speed: -0.92, color: "rgba(245, 185, 66, 0.36)" },
+      { rx: 0.64, ry: 0.48, r: 46, speed: 1.25, color: "rgba(56, 232, 255, 0.32)" },
+    ],
+  },
 ];
 
 let selectedLevel = 1;
 let gameActive = false;
+let levelCompleted = false;
+let mechTime = 0;
+let activeNodes = [];
 
 // DOM Elements
 const startScreen = document.getElementById("startScreen");
@@ -25,9 +86,16 @@ const closeModalBtn = document.getElementById("closeModalBtn");
 const howToModal = document.getElementById("howToModal");
 const hudLevel = document.getElementById("hudLevel");
 const hudRatio = document.getElementById("hudRatio");
+const hudNodes = document.getElementById("hudNodes");
 const hudTrace = document.getElementById("hudTrace");
 const levelBanner = document.getElementById("levelBanner");
 const levelCards = document.querySelectorAll(".level-card");
+const levelOverlay = document.getElementById("levelOverlay");
+const overlayBadge = document.getElementById("overlayBadge");
+const overlayTitle = document.getElementById("overlayTitle");
+const overlayText = document.getElementById("overlayText");
+const nextLevelBtn = document.getElementById("nextLevelBtn");
+const replayLevelBtn = document.getElementById("replayLevelBtn");
 
 // Level Selection (Strictly 1 to 3)
 levelCards.forEach((card) => {
@@ -38,6 +106,56 @@ levelCards.forEach((card) => {
     levelCards.forEach((c) => c.classList.remove("selected"));
     card.classList.add("selected");
   });
+});
+
+function updateNodesHUD() {
+  const done = activeNodes.filter((n) => n.activated).length;
+  hudNodes.textContent = `${done} / ${activeNodes.length}`;
+}
+
+function initLevelPuzzle() {
+  const info = LEVELS[selectedLevel - 1];
+  levelCompleted = false;
+  levelOverlay.hidden = true;
+  activeNodes = info.nodes.map((n, idx) => ({
+    id: idx + 1,
+    rx: n.rx,
+    ry: n.ry,
+    r: n.r,
+    activated: false,
+    pulsePhase: idx * 1.1,
+  }));
+  updateNodesHUD();
+}
+
+function triggerLevelComplete() {
+  levelCompleted = true;
+  const isFinal = selectedLevel >= TOTAL_LEVELS;
+  overlayBadge.textContent = isFinal ? "ALL 3 LEVELS COMPLETE" : "MECHANISM SYNCED";
+  overlayTitle.textContent = isFinal
+    ? "Grand Synthesis Achieved!"
+    : `Level ${selectedLevel} Complete!`;
+  overlayText.textContent = isFinal
+    ? "You mastered every gear ratio and locked all kinetic nodes across all 3 levels."
+    : `Proceed to Level ${selectedLevel + 1}: ${LEVELS[selectedLevel].name}.`;
+  nextLevelBtn.textContent = isFinal ? "Back to Menu" : "Next Level \u2192";
+  levelOverlay.hidden = false;
+}
+
+nextLevelBtn.addEventListener("click", () => {
+  if (selectedLevel < TOTAL_LEVELS) {
+    selectedLevel += 1;
+    levelCards.forEach((c) => c.classList.toggle("selected", Number(c.dataset.level) === selectedLevel));
+    showGameScreen();
+  } else {
+    showStartScreen();
+  }
+});
+
+replayLevelBtn.addEventListener("click", () => {
+  initLevelPuzzle();
+  resetPlayer();
+  gameCanvas.focus();
 });
 
 function showGameScreen() {
@@ -51,6 +169,7 @@ function showGameScreen() {
   gameActive = true;
 
   resizeGameCanvas();
+  initLevelPuzzle();
   resetPlayer();
   updateTraceHUD();
   gameCanvas.focus();
@@ -58,6 +177,7 @@ function showGameScreen() {
 
 function showStartScreen() {
   gameActive = false;
+  levelOverlay.hidden = true;
   clearKeys();
   gameScreen.classList.remove("active");
   startScreen.classList.add("active");
@@ -507,6 +627,36 @@ function updateGame(dt) {
     }
   }
 
+  // Phase 3: Advance mechanical clock & check puzzle node activation
+  const doneCount = activeNodes.filter((n) => n.activated).length;
+  const speedBoost = 1 + doneCount * 0.22;
+  mechTime += dt * speedBoost;
+
+  if (!levelCompleted && activeNodes.length > 0) {
+    let newlyActivated = false;
+    for (const node of activeNodes) {
+      if (node.activated) continue;
+      const nx = node.rx * gW;
+      const ny = node.ry * gH;
+      const dist = Math.hypot(stylus.x - nx, stylus.y - ny);
+      if (dist <= node.r + 12) {
+        node.activated = true;
+        newlyActivated = true;
+        emitPulse(nx, ny, "#f5b942");
+        for (let k = 0; k < 10; k++) {
+          const ang = (k / 10) * Math.PI * 2;
+          emitSpark(nx, ny, -Math.cos(ang) * 260, -Math.sin(ang) * 260, "#f5b942");
+        }
+      }
+    }
+    if (newlyActivated) {
+      updateNodesHUD();
+      if (activeNodes.every((n) => n.activated)) {
+        triggerLevelComplete();
+      }
+    }
+  }
+
   // Update sparks
   for (let i = sparks.length - 1; i >= 0; i--) {
     const s = sparks[i];
@@ -525,9 +675,107 @@ function updateGame(dt) {
   }
 }
 
+function drawArenaMechanisms() {
+  const info = LEVELS[selectedLevel - 1];
+
+  // Mechanical meshing gears
+  for (const gear of info.gears) {
+    drawGear(
+      gCtx,
+      gear.rx * gW,
+      gear.ry * gH,
+      gear.r,
+      gear.teeth,
+      mechTime * gear.speed,
+      gear.color
+    );
+  }
+
+  // Rotating harmonic rings & arms
+  for (const rotor of info.rotors) {
+    const cx = rotor.rx * gW;
+    const cy = rotor.ry * gH;
+    const angle = mechTime * rotor.speed;
+
+    gCtx.save();
+    gCtx.translate(cx, cy);
+    gCtx.rotate(angle);
+    gCtx.strokeStyle = rotor.color;
+    gCtx.lineWidth = 2;
+    gCtx.setLineDash([14, 10]);
+    gCtx.beginPath();
+    gCtx.arc(0, 0, rotor.r, 0, Math.PI * 2);
+    gCtx.stroke();
+    gCtx.setLineDash([]);
+
+    // Rotating pointer vane
+    gCtx.beginPath();
+    gCtx.moveTo(-rotor.r, 0);
+    gCtx.lineTo(rotor.r, 0);
+    gCtx.strokeStyle = rotor.color;
+    gCtx.lineWidth = 1.2;
+    gCtx.stroke();
+
+    // Small counterweight nodes
+    gCtx.fillStyle = rotor.color;
+    gCtx.beginPath();
+    gCtx.arc(rotor.r, 0, 4, 0, Math.PI * 2);
+    gCtx.arc(-rotor.r, 0, 4, 0, Math.PI * 2);
+    gCtx.fill();
+    gCtx.restore();
+  }
+
+  // Interactive puzzle nodes (targets for the amplified stylus)
+  for (const node of activeNodes) {
+    const nx = node.rx * gW;
+    const ny = node.ry * gH;
+    const pulse = Math.sin(mechTime * 3.2 + node.pulsePhase) * 3;
+    const active = node.activated;
+
+    gCtx.save();
+    const glow = gCtx.createRadialGradient(nx, ny, 2, nx, ny, node.r + 14);
+    glow.addColorStop(0, active ? "rgba(245, 185, 66, 0.55)" : "rgba(56, 232, 255, 0.35)");
+    glow.addColorStop(1, "rgba(56, 232, 255, 0)");
+    gCtx.fillStyle = glow;
+    gCtx.beginPath();
+    gCtx.arc(nx, ny, node.r + 14, 0, Math.PI * 2);
+    gCtx.fill();
+
+    // Rotating outer lock ring
+    gCtx.save();
+    gCtx.translate(nx, ny);
+    gCtx.rotate(active ? mechTime * 1.2 : -mechTime * 0.9);
+    gCtx.strokeStyle = active ? "#f5b942" : "#38e8ff";
+    gCtx.lineWidth = 2;
+    gCtx.setLineDash([7, 5]);
+    gCtx.beginPath();
+    gCtx.arc(0, 0, node.r + (active ? 0 : pulse), 0, Math.PI * 2);
+    gCtx.stroke();
+    gCtx.restore();
+
+    // Inner core
+    gCtx.fillStyle = active ? "rgba(245, 185, 66, 0.9)" : "rgba(8, 24, 42, 0.85)";
+    gCtx.strokeStyle = active ? "#ffffff" : "#38e8ff";
+    gCtx.lineWidth = 2;
+    gCtx.beginPath();
+    gCtx.arc(nx, ny, node.r * 0.58, 0, Math.PI * 2);
+    gCtx.fill();
+    gCtx.stroke();
+
+    // Node number label
+    gCtx.fillStyle = active ? "#07111f" : "#edf6ff";
+    gCtx.font = "700 12px Segoe UI, sans-serif";
+    gCtx.textAlign = "center";
+    gCtx.textBaseline = "middle";
+    gCtx.fillText(active ? "\u2713" : String(node.id), nx, ny + 0.5);
+    gCtx.restore();
+  }
+}
+
 function drawGame() {
   gCtx.clearRect(0, 0, gW, gH);
   drawBlueprintGrid(gCtx, gW, gH, 40, 0.07);
+  drawArenaMechanisms();
 
   // Subtle anchor radius ring
   gCtx.save();

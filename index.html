@@ -79,6 +79,10 @@
         <span class="hud-label">RATIO</span>
         <span id="hudRatio" class="hud-status">1.5&times;</span>
       </div>
+      <div class="hud-center">
+        <span class="hud-label">NODES</span>
+        <span id="hudNodes" class="hud-value">0 / 3</span>
+      </div>
       <div class="hud-right">
         <span class="hud-label">TRACE</span>
         <span id="hudTrace" class="hud-status">ON</span>
@@ -88,6 +92,19 @@
     <div class="arena-wrapper">
       <canvas id="gameCanvas" tabindex="0" aria-label="Kinetic Pantograph Game Canvas"></canvas>
       <div class="arena-badge" id="levelBanner">Level 1: Calibration</div>
+
+      <!-- Phase 3 Level Complete Overlay -->
+      <div id="levelOverlay" class="level-overlay" hidden>
+        <div class="overlay-card">
+          <span class="badge" id="overlayBadge">MECHANISM SYNCED</span>
+          <h2 id="overlayTitle">Level Complete!</h2>
+          <p id="overlayText">All kinetic nodes locked in harmony.</p>
+          <div class="actions">
+            <button id="nextLevelBtn" class="btn-primary" type="button">Next Level &rarr;</button>
+            <button id="replayLevelBtn" class="btn-secondary" type="button">Replay</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <footer class="controls-bar" aria-label="Keyboard Controls">
