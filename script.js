@@ -118,6 +118,7 @@ const hudScore = document.getElementById("hudScore");
 const hudCombo = document.getElementById("hudCombo");
 const hudHull = document.getElementById("hudHull");
 const hudTrace = document.getElementById("hudTrace");
+const audioToggleBtn = document.getElementById("audioToggleBtn");
 const levelBanner = document.getElementById("levelBanner");
 const objectiveText = document.getElementById("objectiveText");
 const levelCards = document.querySelectorAll(".level-card");
@@ -131,6 +132,118 @@ const statScore = document.getElementById("statScore");
 const statBest = document.getElementById("statBest");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
 const replayLevelBtn = document.getElementById("replayLevelBtn");
+
+// ============================================
+// Phase 7: Web Audio SFX & Background Music
+// ============================================
+let audioCtx = null;
+let audioEnabled = true;
+let musicInterval = null;
+let musicStep = 0;
+
+function ensureAudio() {
+  if (!audioEnabled) return null;
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    audioCtx = new AudioContextClass();
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => { });
+  }
+  return audioCtx;
+}
+
+function playTone(freq, duration, type = "sine", volume = 0.08, slideTo = null) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (slideTo !== null) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + duration);
+  }
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playSfx(name) {
+  if (!audioEnabled) return;
+  switch (name) {
+    case "click":
+      playTone(520, 0.06, "triangle", 0.05, 680);
+      break;
+    case "node":
+      playTone(440, 0.14, "sine", 0.09, 660);
+      setTimeout(() => playTone(660, 0.16, "triangle", 0.07, 880), 65);
+      break;
+    case "bonus":
+      playTone(740, 0.1, "sine", 0.08, 1040);
+      setTimeout(() => playTone(1040, 0.14, "sine", 0.07, 1320), 60);
+      break;
+    case "hit":
+      playTone(170, 0.22, "sawtooth", 0.09, 65);
+      break;
+    case "warn":
+      playTone(260, 0.12, "square", 0.04, 190);
+      break;
+    case "win":
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        setTimeout(() => playTone(f, 0.22, "triangle", 0.08), i * 95);
+      });
+      break;
+    case "gameover":
+      [320, 260, 190].forEach((f, i) => {
+        setTimeout(() => playTone(f, 0.24, "sawtooth", 0.06), i * 120);
+      });
+      break;
+    case "trace":
+      playTone(player.traceOn ? 620 : 380, 0.07, "sine", 0.05);
+      break;
+  }
+}
+
+const MUSIC_NOTES = [220, 261.63, 329.63, 293.66, 220, 261.63, 392.0, 329.63];
+
+function startMusicLoop() {
+  if (musicInterval || !audioEnabled) return;
+  musicInterval = setInterval(() => {
+    if (!audioEnabled || !gameActive || levelCompleted || gameOver) return;
+    const freq = MUSIC_NOTES[musicStep % MUSIC_NOTES.length];
+    playTone(freq, 0.32, "sine", 0.022);
+    if (musicStep % 2 === 0) {
+      playTone(freq * 0.5, 0.45, "triangle", 0.018);
+    }
+    musicStep += 1;
+  }, 420);
+}
+
+function stopMusicLoop() {
+  if (musicInterval) {
+    clearInterval(musicInterval);
+    musicInterval = null;
+  }
+}
+
+if (audioToggleBtn) {
+  audioToggleBtn.addEventListener("click", () => {
+    audioEnabled = !audioEnabled;
+    audioToggleBtn.textContent = audioEnabled ? "\uD83D\uDD0A Audio" : "\uD83D\uDD07 Muted";
+    if (audioEnabled) {
+      ensureAudio();
+      playSfx("click");
+      if (gameActive) startMusicLoop();
+    } else {
+      stopMusicLoop();
+    }
+  });
+}
 
 // Level Selection (Strictly 1 to 3)
 levelCards.forEach((card) => {
@@ -202,6 +315,7 @@ function saveBestScore() {
 
 function triggerGameOver() {
   gameOver = true;
+  playSfx("gameover");
   saveBestScore();
   overlayBadge.textContent = "HULL BREACHED";
   overlayTitle.textContent = "Mechanism Overloaded!";
@@ -255,6 +369,7 @@ function initLevelPuzzle() {
 
 function triggerLevelComplete() {
   levelCompleted = true;
+  playSfx("win");
   const timeBonus = Math.max(0, Math.round(300 - levelElapsed * 6));
   const hullBonus = hull === MAX_HULL ? 250 : 0;
   levelScore += timeBonus + hullBonus;
@@ -315,12 +430,16 @@ function showGameScreen() {
   initLevelPuzzle();
   resetPlayer();
   updateTraceHUD();
+  ensureAudio();
+  playSfx("click");
+  startMusicLoop();
   gameCanvas.focus();
 }
 
 function showStartScreen() {
   gameActive = false;
   levelOverlay.hidden = true;
+  stopMusicLoop();
   clearKeys();
   gameScreen.classList.remove("active");
   startScreen.classList.add("active");
@@ -657,6 +776,7 @@ window.addEventListener("keydown", (e) => {
   if (code === "Space" && !e.repeat) {
     player.traceOn = !player.traceOn;
     updateTraceHUD();
+    playSfx("trace");
     emitPulse(stylus.x, stylus.y, player.traceOn ? "#38e8ff" : "#98b2cc");
     return;
   }
@@ -815,6 +935,7 @@ function updateGame(dt) {
         const hx = hitPlayer ? player.x : stylus.x;
         const hy = hitPlayer ? player.y : stylus.y;
         spawnFloatingText(hx, hy - 14, "-50", "#ff526c");
+        playSfx("hit");
         emitPulse(hx, hy, "#ff526c");
         for (let k = 0; k < 12; k++) {
           const ang = (k / 12) * Math.PI * 2;
@@ -840,6 +961,7 @@ function updateGame(dt) {
         levelScore += 150;
         hudScore.textContent = String(levelScore);
         spawnFloatingText(bx, by - 12, "+150 BONUS", "#f5b942");
+        playSfx("bonus");
         emitPulse(bx, by, "#f5b942");
         for (let k = 0; k < 10; k++) {
           const ang = (k / 10) * Math.PI * 2;
@@ -865,6 +987,7 @@ function updateGame(dt) {
         if (selectedLevel === 1 && nextTarget && node.id !== nextTarget.id) {
           if (outOfOrderCooldown <= 0) {
             outOfOrderCooldown = 0.7;
+            playSfx("warn");
             emitPulse(nx, ny, "#ff6b6b");
             updateObjectiveHUD(`Lock Node ${nextTarget.id} first!`);
           }
@@ -874,6 +997,7 @@ function updateGame(dt) {
         const earned = 100 * combo;
         levelScore += earned;
         spawnFloatingText(nx, ny - 16, combo > 1 ? `+${earned} x${combo}!` : `+${earned}`, "#38e8ff");
+        playSfx("node");
         combo = Math.min(5, combo + 1);
         comboTimer = 6.0;
         updateComboHUD();
@@ -1205,6 +1329,9 @@ function drawGame() {
   const coreColor = precision ? "#f5b942" : "#38e8ff";
 
   gCtx.save();
+  if (invulnTimer > 0 && Math.floor(invulnTimer * 12) % 2 === 0) {
+    gCtx.globalAlpha = 0.4;
+  }
   gCtx.translate(player.x, player.y);
 
   // Outer glow
