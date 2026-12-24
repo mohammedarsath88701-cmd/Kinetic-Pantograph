@@ -18,7 +18,7 @@
   <!-- START SCREEN (Phase 1) -->
   <main id="startScreen" class="screen active">
     <div class="hero-card">
-      <div class="badge">PHASE 1 &bull; 3-LEVEL 2D MECHANISM</div>
+      <div class="badge">PHASE 13 &bull; 3-LEVEL 2D MECHANISM</div>
 
       <h1 class="game-title">
         <span class="title-top">KINETIC</span>
@@ -40,7 +40,7 @@
         <button class="level-card" data-level="2" type="button">
           <span class="level-num">02</span>
           <span class="level-name">Harmonic Ratio</span>
-          <span class="level-meta">Level 2 of 3</span>
+          <span class="level-meta">Level 2 Boss Challenge</span>
         </button>
 
         <button class="level-card" data-level="3" type="button">
@@ -111,6 +111,13 @@
       <canvas id="gameCanvas" tabindex="0" aria-label="Kinetic Pantograph Game Canvas"></canvas>
       <div class="arena-badge" id="levelBanner">Level 1: Calibration</div>
       <div class="objective-pill" id="objectiveText">Objective: Lock Node 1</div>
+      <div id="bossHud" class="boss-hud" hidden>
+        <span class="boss-label">GEARWARDEN CORE</span>
+        <span id="bossHealthText" class="boss-health-text">5 / 5</span>
+        <div class="boss-health-track" role="progressbar" aria-label="Boss core integrity" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5">
+          <div id="bossHealthFill" class="boss-health-fill"></div>
+        </div>
+      </div>
 
       <!-- Phase 8 Pause Menu Overlay -->
       <div id="pauseOverlay" class="level-overlay" hidden>
@@ -162,11 +169,11 @@
       <ul class="instructions-list">
         <li><strong>Control the Driver:</strong> Move the anchor arm to guide the connected pantograph linkages.</li>
         <li><strong>Match the Pattern:</strong> The scaled stylus mirrors your motion to trace target paths.</li>
-        <li><strong>3 Precision Levels:</strong> Progress from <em>Calibration</em> (1) to <em>Harmonic Ratio</em> (2)
-          and <em>Grand Synthesis</em> (3).</li>
+        <li><strong>3 Precision Levels:</strong> Progress from <em>Calibration</em> (1) to the <em>Harmonic Ratio</em>
+          boss challenge (2) and <em>Grand Synthesis</em> (3).</li>
+        <li><strong>Level 2 Boss:</strong> Charge every node, dodge the Gearwarden's orbiting saws, and strike its moving core only while it is exposed.</li>
       </ul>
-      <p class="modal-note">Note: This is Phase 1 (project setup, background &amp; start screen). Interactive level
-        mechanics arrive in Phase 2.</p>
+      <p class="modal-note">Move with WASD or the arrow keys (or drag on the arena). Hold Shift for precision movement.</p>
       <button id="closeModalBtn" class="btn-primary" type="button">Got It</button>
     </div>
   </div>

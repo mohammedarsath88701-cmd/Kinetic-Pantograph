@@ -115,6 +115,18 @@ let activeBonuses = [];
 let activePlatforms = [];
 let floatingTexts = [];
 let outOfOrderCooldown = 0;
+const bossState = {
+  active: false,
+  defeated: false,
+  health: 5,
+  maxHealth: 5,
+  hitCooldown: 0,
+  exposed: false,
+  x: 0,
+  y: 0,
+  targetX: 0,
+  targetY: 0,
+};
 
 // DOM Elements
 const startScreen = document.getElementById("startScreen");
@@ -140,6 +152,10 @@ const restartBtn = document.getElementById("restartBtn");
 const pauseMenuBtn = document.getElementById("pauseMenuBtn");
 const levelBanner = document.getElementById("levelBanner");
 const objectiveText = document.getElementById("objectiveText");
+const bossHud = document.getElementById("bossHud");
+const bossHealthText = document.getElementById("bossHealthText");
+const bossHealthFill = document.getElementById("bossHealthFill");
+const bossHealthTrack = bossHud.querySelector(".boss-health-track");
 const levelCards = document.querySelectorAll(".level-card");
 const levelOverlay = document.getElementById("levelOverlay");
 const overlayBadge = document.getElementById("overlayBadge");
@@ -353,7 +369,7 @@ function initLevelPuzzle() {
   levelCompleted = false;
   gameOver = false;
   hull = MAX_HULL;
-  invulnTimer = 0;
+  invulnTimer = selectedLevel === 2 ? 1.8 : 0;
   shakeTimer = 0;
   levelElapsed = 0;
   timeRemaining = info.timeLimit || 60;
@@ -363,6 +379,13 @@ function initLevelPuzzle() {
   comboTimer = 0;
   outOfOrderCooldown = 0;
   floatingTexts = [];
+  bossState.active = false;
+  bossState.defeated = false;
+  bossState.health = bossState.maxHealth;
+  bossState.hitCooldown = 0;
+  bossState.exposed = false;
+  bossState.wasExposed = false;
+  bossHud.hidden = true;
   levelOverlay.hidden = true;
   hudTime.textContent = formatTime(timeRemaining);
   hudTime.classList.remove("urgent");
@@ -407,6 +430,29 @@ function initLevelPuzzle() {
   updateNodesHUD();
 }
 
+function updateBossHUD() {
+  bossHealthText.textContent = `${bossState.health} / ${bossState.maxHealth}`;
+  bossHealthFill.style.width = `${(bossState.health / bossState.maxHealth) * 100}%`;
+  bossHealthTrack.setAttribute("aria-valuenow", String(bossState.health));
+}
+
+function beginLevelTwoBoss() {
+  if (bossState.active || selectedLevel !== 2) return;
+  bossState.active = true;
+  bossState.x = gW * 0.62;
+  bossState.y = gH * 0.48;
+  bossState.targetX = bossState.x + 52;
+  bossState.targetY = bossState.y;
+  bossHud.hidden = false;
+  updateBossHUD();
+  updateObjectiveHUD("Boss: Strike the exposed Gearwarden core!");
+  activeHazards.push(
+    { type: "orbit", rx: 0.62, ry: 0.48, orbitR: 82, r: 12, speed: 1.65, phase: 0, x: bossState.x, y: bossState.y },
+    { type: "orbit", rx: 0.62, ry: 0.48, orbitR: 82, r: 12, speed: -1.65, phase: Math.PI, x: bossState.x, y: bossState.y }
+  );
+  playSfx("warn");
+}
+
 function triggerLevelComplete() {
   levelCompleted = true;
   playSfx("win");
@@ -423,10 +469,13 @@ function triggerLevelComplete() {
 
   const bonusNote = hullBonus > 0 ? ` | Perfect Hull +${hullBonus}` : "";
   const isFinal = selectedLevel >= TOTAL_LEVELS;
-  overlayBadge.textContent = isFinal ? "ALL 3 LEVELS COMPLETE" : "MECHANISM SYNCED";
+  const bossVictory = selectedLevel === 2 && bossState.defeated;
+  overlayBadge.textContent = isFinal ? "ALL 3 LEVELS COMPLETE" : bossVictory ? "GEARWARDEN DEFEATED" : "MECHANISM SYNCED";
   overlayTitle.textContent = isFinal
     ? "Grand Synthesis Achieved!"
-    : `Level ${selectedLevel} Complete!`;
+    : bossVictory
+      ? "Boss Challenge Won!"
+      : `Level ${selectedLevel} Complete!`;
   overlayText.textContent = isFinal
     ? `Time bonus +${timeBonus}${bonusNote}. You mastered all 3 levels!`
     : `Time bonus +${timeBonus}${bonusNote}. Next: Level ${selectedLevel + 1} (${LEVELS[selectedLevel].name}).`;
@@ -979,6 +1028,22 @@ function updateGame(dt) {
   if (outOfOrderCooldown > 0) outOfOrderCooldown -= dt;
   if (invulnTimer > 0) invulnTimer -= dt;
   if (shakeTimer > 0) shakeTimer -= dt;
+  if (bossState.hitCooldown > 0) bossState.hitCooldown -= dt;
+  if (bossState.active && !bossState.defeated) {
+    const cycle = mechTime % 3.6;
+    bossState.exposed = cycle < 1.2;
+    bossState.x = gW * 0.62;
+    bossState.y = gH * 0.48;
+    const targetAngle = mechTime * 1.65;
+    bossState.targetX = bossState.x + Math.cos(targetAngle) * 52;
+    bossState.targetY = bossState.y + Math.sin(targetAngle) * 52;
+    if (bossState.exposed !== bossState.wasExposed) {
+      bossState.wasExposed = bossState.exposed;
+      updateObjectiveHUD(bossState.exposed
+        ? "CORE OPEN — Strike the moving weak point!"
+        : "CORE SEALED — Evade the orbiting saws!");
+    }
+  }
 
   if (comboTimer > 0) {
     comboTimer -= dt;
@@ -1056,6 +1121,25 @@ function updateGame(dt) {
           triggerGameOver();
         }
       }
+    }
+  }
+
+  if (!levelCompleted && !gameOver && bossState.active && !bossState.defeated && bossState.exposed &&
+      bossState.hitCooldown <= 0 &&
+      Math.hypot(stylus.x - bossState.targetX, stylus.y - bossState.targetY) <= 17) {
+    bossState.health = Math.max(0, bossState.health - 1);
+    bossState.hitCooldown = 0.65;
+    levelScore += 200;
+    hudScore.textContent = String(levelScore);
+    updateBossHUD();
+    spawnFloatingText(bossState.targetX, bossState.targetY - 20, `CORE HIT! ${bossState.health} LEFT`, "#f5b942");
+    playSfx("node");
+    emitPulse(bossState.targetX, bossState.targetY, "#f5b942");
+    if (bossState.health === 0) {
+      bossState.defeated = true;
+      triggerLevelComplete();
+    } else {
+      updateObjectiveHUD(`CORE HIT — ${bossState.health} strikes remaining!`);
     }
   }
 
@@ -1166,7 +1250,11 @@ function updateGame(dt) {
     if (newlyActivated) {
       updateNodesHUD();
       if (activeNodes.every((n) => n.activated)) {
-        triggerLevelComplete();
+        if (selectedLevel === 2) {
+          beginLevelTwoBoss();
+        } else {
+          triggerLevelComplete();
+        }
       }
     }
   }
@@ -1362,6 +1450,49 @@ function drawArenaMechanisms() {
     gCtx.beginPath();
     gCtx.arc(0, 0, 3.5, 0, Math.PI * 2);
     gCtx.fill();
+    gCtx.restore();
+  }
+
+  if (bossState.active && !bossState.defeated) {
+    const pulse = 0.5 + Math.sin(mechTime * 5) * 0.18;
+    gCtx.save();
+    gCtx.translate(bossState.x, bossState.y);
+    gCtx.rotate(-mechTime * 0.72);
+    gCtx.strokeStyle = bossState.exposed
+      ? `rgba(245, 185, 66, ${pulse + 0.25})`
+      : "rgba(255, 82, 108, 0.72)";
+    gCtx.lineWidth = 5;
+    gCtx.setLineDash([12, 8]);
+    gCtx.beginPath();
+    gCtx.arc(0, 0, 68, 0, Math.PI * 2);
+    gCtx.stroke();
+    gCtx.setLineDash([]);
+
+    gCtx.strokeStyle = "rgba(255, 82, 108, 0.68)";
+    gCtx.lineWidth = 7;
+    gCtx.beginPath();
+    gCtx.moveTo(-62, 0);
+    gCtx.lineTo(62, 0);
+    gCtx.stroke();
+    gCtx.restore();
+
+    drawGear(gCtx, bossState.x, bossState.y, 31, 12, mechTime * 1.1, "rgba(255, 82, 108, 0.92)");
+    gCtx.save();
+    const coreColor = bossState.exposed ? "#f5b942" : "#ff526c";
+    const coreGlow = gCtx.createRadialGradient(bossState.targetX, bossState.targetY, 2, bossState.targetX, bossState.targetY, 22);
+    coreGlow.addColorStop(0, bossState.exposed ? "rgba(255, 245, 214, 0.95)" : "rgba(255, 82, 108, 0.42)");
+    coreGlow.addColorStop(1, "rgba(255, 82, 108, 0)");
+    gCtx.fillStyle = coreGlow;
+    gCtx.beginPath();
+    gCtx.arc(bossState.targetX, bossState.targetY, 22, 0, Math.PI * 2);
+    gCtx.fill();
+    gCtx.fillStyle = coreColor;
+    gCtx.strokeStyle = "#fff5d6";
+    gCtx.lineWidth = 2;
+    gCtx.beginPath();
+    gCtx.arc(bossState.targetX, bossState.targetY, 8, 0, Math.PI * 2);
+    gCtx.fill();
+    gCtx.stroke();
     gCtx.restore();
   }
 
