@@ -395,7 +395,14 @@ function initLevelPuzzle() {
     { rx: 0.78, ry: 0.36, r: 12, collected: false, phase: 1.7 },
   ];
   if (selectedLevel >= 2) {
-    activeBonuses.push({ rx: 0.66, ry: 0.78, r: 12, collected: false, phase: 3.1 });
+    activeBonuses.push({ rx: 0.66, ry: 0.78, r: 12, collected: false, phase: 3.1, kind: "shard" });
+    // Phase 12: Level 2 collectible micro-gears & hidden cloaked relic
+    activeBonuses.push(
+      { rx: 0.34, ry: 0.64, r: 10, collected: false, phase: 0.8, kind: "microgear" },
+      { rx: 0.56, ry: 0.46, r: 10, collected: false, phase: 2.1, kind: "microgear" },
+      { rx: 0.86, ry: 0.48, r: 10, collected: false, phase: 3.6, kind: "microgear" },
+      { rx: 0.22, ry: 0.44, r: 13, collected: false, phase: 1.2, kind: "hidden" }
+    );
   }
   updateNodesHUD();
 }
@@ -1052,7 +1059,7 @@ function updateGame(dt) {
     }
   }
 
-  // Collect golden bonus reward shards
+  // Collect golden bonus reward shards, Level 2 micro-gears & hidden relic
   if (!levelCompleted && !gameOver) {
     for (const b of activeBonuses) {
       if (b.collected) continue;
@@ -1062,11 +1069,34 @@ function updateGame(dt) {
       const hitPlayer = Math.hypot(player.x - bx, player.y - by) <= b.r + player.radius;
       if (hitStylus || hitPlayer) {
         b.collected = true;
-        levelScore += 150;
+        if (b.kind === "hidden") {
+          levelScore += 300;
+          timeRemaining += 5;
+          hudTime.textContent = formatTime(timeRemaining);
+          spawnFloatingText(bx, by - 14, "+300 HIDDEN! +5s", "#c6f9ff");
+          playSfx("win");
+          emitPulse(bx, by, "#c6f9ff");
+        } else if (b.kind === "microgear") {
+          levelScore += 100;
+          spawnFloatingText(bx, by - 12, "+100 GEAR", "#38e8ff");
+          playSfx("bonus");
+          emitPulse(bx, by, "#38e8ff");
+          const gearsLeft = activeBonuses.some((x) => x.kind === "microgear" && !x.collected);
+          if (!gearsLeft) {
+            levelScore += 400;
+            if (hull < MAX_HULL) {
+              hull += 1;
+              updateHullHUD();
+            }
+            spawnFloatingText(bx, by - 32, "+400 SPECIAL REWARD!", "#f5b942");
+          }
+        } else {
+          levelScore += 150;
+          spawnFloatingText(bx, by - 12, "+150 BONUS", "#f5b942");
+          playSfx("bonus");
+          emitPulse(bx, by, "#f5b942");
+        }
         hudScore.textContent = String(levelScore);
-        spawnFloatingText(bx, by - 12, "+150 BONUS", "#f5b942");
-        playSfx("bonus");
-        emitPulse(bx, by, "#f5b942");
         for (let k = 0; k < 10; k++) {
           const ang = (k / 10) * Math.PI * 2;
           emitSpark(bx, by, -Math.cos(ang) * 220, -Math.sin(ang) * 220, "#f5b942");
@@ -1335,12 +1365,35 @@ function drawArenaMechanisms() {
     gCtx.restore();
   }
 
-  // Golden Bonus Reward Shards
+  // Golden Bonus Reward Shards, Micro-Gears & Hidden Relic
   for (const b of activeBonuses) {
     if (b.collected) continue;
     const bx = b.rx * gW;
     const by = b.ry * gH + Math.sin(mechTime * 3.5 + b.phase) * 4;
     gCtx.save();
+
+    if (b.kind === "hidden") {
+      const near = Math.min(Math.hypot(player.x - bx, player.y - by), Math.hypot(stylus.x - bx, stylus.y - by));
+      gCtx.globalAlpha = near < 85 ? 0.95 : 0.16;
+      gCtx.translate(bx, by);
+      gCtx.rotate(-mechTime * 1.8);
+      gCtx.strokeStyle = "#c6f9ff";
+      gCtx.fillStyle = "rgba(56, 232, 255, 0.28)";
+      gCtx.lineWidth = 2;
+      gCtx.beginPath();
+      gCtx.arc(0, 0, b.r, 0, Math.PI * 2);
+      gCtx.fill();
+      gCtx.stroke();
+      gCtx.restore();
+      continue;
+    }
+
+    if (b.kind === "microgear") {
+      drawGear(gCtx, bx, by, b.r, 8, mechTime * 2.4 + b.phase, "#38e8ff");
+      gCtx.restore();
+      continue;
+    }
+
     gCtx.translate(bx, by);
     gCtx.rotate(mechTime * 2.2 + b.phase);
 
