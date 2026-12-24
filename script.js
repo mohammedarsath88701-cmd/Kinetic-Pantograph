@@ -52,6 +52,7 @@ const LEVELS = [
     hazards: [
       { type: "orbit", rx: 0.62, ry: 0.48, orbitR: 128, r: 14, speed: 1.15, phase: 0 },
       { type: "orbit", rx: 0.62, ry: 0.48, orbitR: 72, r: 13, speed: -1.4, phase: Math.PI },
+      { type: "patrol", rx: 0.62, ry: 0.5, rangeX: 170, rangeY: 0, r: 13, speed: 1.35, phase: 0.6 },
     ],
   },
   {
@@ -288,6 +289,8 @@ function updateObjectiveHUD(message) {
     objectiveText.textContent = "Objective: Complete!";
   } else if (selectedLevel === 1) {
     objectiveText.textContent = `Objective: Lock Node ${next.id} (${activeNodes.filter((n) => n.activated).length}/${activeNodes.length})`;
+  } else if (selectedLevel === 2) {
+    objectiveText.textContent = `Objective: Charge all ${activeNodes.length} Nodes (${activeNodes.filter((n) => n.activated).length}/${activeNodes.length})`;
   } else {
     objectiveText.textContent = `Objective: Lock all ${activeNodes.length} Nodes`;
   }
@@ -364,6 +367,7 @@ function initLevelPuzzle() {
     ry: n.ry,
     r: n.r,
     activated: false,
+    charge: 0,
     pulsePhase: idx * 1.1,
   }));
   activeHazards = (info.hazards || []).map((h) => ({
@@ -969,11 +973,16 @@ function updateGame(dt) {
     if (ft.life <= 0) floatingTexts.splice(i, 1);
   }
 
-  // Update orbiting enemy hazards & check collisions
+  // Update orbiting & patrolling enemy hazards & check collisions
   for (const h of activeHazards) {
     const angle = mechTime * h.speed + h.phase;
-    h.x = h.rx * gW + Math.cos(angle) * h.orbitR;
-    h.y = h.ry * gH + Math.sin(angle) * h.orbitR;
+    if (h.type === "patrol") {
+      h.x = h.rx * gW + Math.sin(angle) * (h.rangeX || 120);
+      h.y = h.ry * gH + Math.cos(angle) * (h.rangeY || 0);
+    } else {
+      h.x = h.rx * gW + Math.cos(angle) * h.orbitR;
+      h.y = h.ry * gH + Math.sin(angle) * h.orbitR;
+    }
 
     if (!levelCompleted && !gameOver && invulnTimer <= 0) {
       const hitPlayer = Math.hypot(player.x - h.x, player.y - h.y) <= player.radius + h.r - 3;
@@ -1061,6 +1070,11 @@ function updateGame(dt) {
           }
           continue;
         }
+        // Level 2 requires holding stylus on each node to charge it
+        if (selectedLevel === 2) {
+          node.charge = Math.min(1, node.charge + dt / 0.65);
+          if (node.charge < 1) continue;
+        }
         node.activated = true;
         const earned = 100 * combo;
         levelScore += earned;
@@ -1075,6 +1089,8 @@ function updateGame(dt) {
           const ang = (k / 10) * Math.PI * 2;
           emitSpark(nx, ny, -Math.cos(ang) * 260, -Math.sin(ang) * 260, "#f5b942");
         }
+      } else if (selectedLevel === 2 && node.charge > 0) {
+        node.charge = Math.max(0, node.charge - dt * 0.6);
       }
     }
     if (newlyActivated) {
@@ -1180,6 +1196,15 @@ function drawArenaMechanisms() {
     gCtx.arc(0, 0, node.r + (active ? 0 : pulse), 0, Math.PI * 2);
     gCtx.stroke();
     gCtx.restore();
+
+    // Level 2 charge progress arc
+    if (!active && node.charge > 0) {
+      gCtx.strokeStyle = "#f5b942";
+      gCtx.lineWidth = 4;
+      gCtx.beginPath();
+      gCtx.arc(nx, ny, node.r + 6, -Math.PI / 2, -Math.PI / 2 + node.charge * Math.PI * 2);
+      gCtx.stroke();
+    }
 
     // Inner core
     gCtx.fillStyle = active ? "rgba(245, 185, 66, 0.9)" : "rgba(8, 24, 42, 0.85)";
