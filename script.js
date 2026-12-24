@@ -24,6 +24,9 @@ const LEVELS = [
     rotors: [
       { rx: 0.62, ry: 0.52, r: 78, speed: 0.45, color: "rgba(56, 232, 255, 0.35)" },
     ],
+    hazards: [
+      { type: "orbit", rx: 0.62, ry: 0.52, orbitR: 118, r: 14, speed: 0.9, phase: 0 },
+    ],
   },
   {
     id: 2,
@@ -43,6 +46,10 @@ const LEVELS = [
     rotors: [
       { rx: 0.62, ry: 0.48, r: 96, speed: 0.6, color: "rgba(56, 232, 255, 0.36)" },
       { rx: 0.62, ry: 0.48, r: 62, speed: -0.85, color: "rgba(245, 185, 66, 0.34)" },
+    ],
+    hazards: [
+      { type: "orbit", rx: 0.62, ry: 0.48, orbitR: 128, r: 14, speed: 1.15, phase: 0 },
+      { type: "orbit", rx: 0.62, ry: 0.48, orbitR: 72, r: 13, speed: -1.4, phase: Math.PI },
     ],
   },
   {
@@ -67,16 +74,27 @@ const LEVELS = [
       { rx: 0.64, ry: 0.48, r: 78, speed: -0.92, color: "rgba(245, 185, 66, 0.36)" },
       { rx: 0.64, ry: 0.48, r: 46, speed: 1.25, color: "rgba(56, 232, 255, 0.32)" },
     ],
+    hazards: [
+      { type: "orbit", rx: 0.64, ry: 0.48, orbitR: 138, r: 14, speed: 1.25, phase: 0 },
+      { type: "orbit", rx: 0.64, ry: 0.48, orbitR: 88, r: 13, speed: -1.55, phase: 2.1 },
+      { type: "orbit", rx: 0.64, ry: 0.48, orbitR: 48, r: 12, speed: 1.9, phase: 4.2 },
+    ],
   },
 ];
 
 let selectedLevel = 1;
 let gameActive = false;
 let levelCompleted = false;
+let gameOver = false;
+let hull = 3;
+const MAX_HULL = 3;
+let invulnTimer = 0;
+let shakeTimer = 0;
 let mechTime = 0;
 let levelElapsed = 0;
 let levelScore = 0;
 let activeNodes = [];
+let activeHazards = [];
 let outOfOrderCooldown = 0;
 
 // DOM Elements
@@ -92,6 +110,7 @@ const hudRatio = document.getElementById("hudRatio");
 const hudNodes = document.getElementById("hudNodes");
 const hudTime = document.getElementById("hudTime");
 const hudScore = document.getElementById("hudScore");
+const hudHull = document.getElementById("hudHull");
 const hudTrace = document.getElementById("hudTrace");
 const levelBanner = document.getElementById("levelBanner");
 const objectiveText = document.getElementById("objectiveText");
@@ -150,14 +169,35 @@ function updateNodesHUD() {
   updateObjectiveHUD();
 }
 
+function updateHullHUD() {
+  hudHull.textContent = "\u2665".repeat(Math.max(0, hull)) + "\u2661".repeat(Math.max(0, MAX_HULL - hull));
+}
+
+function triggerGameOver() {
+  gameOver = true;
+  overlayBadge.textContent = "HULL BREACHED";
+  overlayTitle.textContent = "Mechanism Overloaded!";
+  overlayStars.textContent = "\u2606\u2606\u2606";
+  overlayText.textContent = "Avoid the orbiting saw drones while guiding your stylus to the nodes.";
+  statTime.textContent = formatTime(levelElapsed);
+  statScore.textContent = String(levelScore);
+  nextLevelBtn.textContent = "Retry Level";
+  levelOverlay.hidden = false;
+}
+
 function initLevelPuzzle() {
   const info = LEVELS[selectedLevel - 1];
   levelCompleted = false;
+  gameOver = false;
+  hull = MAX_HULL;
+  invulnTimer = 0;
+  shakeTimer = 0;
   levelElapsed = 0;
   levelScore = 0;
   outOfOrderCooldown = 0;
   levelOverlay.hidden = true;
   hudTime.textContent = "00:00";
+  updateHullHUD();
   activeNodes = info.nodes.map((n, idx) => ({
     id: idx + 1,
     rx: n.rx,
@@ -165,6 +205,11 @@ function initLevelPuzzle() {
     r: n.r,
     activated: false,
     pulsePhase: idx * 1.1,
+  }));
+  activeHazards = (info.hazards || []).map((h) => ({
+    ...h,
+    x: h.rx * gW,
+    y: h.ry * gH,
   }));
   updateNodesHUD();
 }
@@ -193,6 +238,12 @@ function triggerLevelComplete() {
 }
 
 nextLevelBtn.addEventListener("click", () => {
+  if (gameOver) {
+    initLevelPuzzle();
+    resetPlayer();
+    gameCanvas.focus();
+    return;
+  }
   if (selectedLevel < TOTAL_LEVELS) {
     selectedLevel += 1;
     levelCards.forEach((c) => c.classList.toggle("selected", Number(c.dataset.level) === selectedLevel));
@@ -677,13 +728,45 @@ function updateGame(dt) {
     }
   }
 
-  // Phase 3 & 4: Advance mechanical clock, timer & check puzzle node activation
+  // Phase 3, 4 & 5: Advance mechanical clock, timer, hazards & node activation
   const doneCount = activeNodes.filter((n) => n.activated).length;
   const speedBoost = 1 + doneCount * 0.22;
   mechTime += dt * speedBoost;
   if (outOfOrderCooldown > 0) outOfOrderCooldown -= dt;
+  if (invulnTimer > 0) invulnTimer -= dt;
+  if (shakeTimer > 0) shakeTimer -= dt;
 
-  if (!levelCompleted && activeNodes.length > 0) {
+  // Update orbiting enemy hazards & check collisions
+  for (const h of activeHazards) {
+    const angle = mechTime * h.speed + h.phase;
+    h.x = h.rx * gW + Math.cos(angle) * h.orbitR;
+    h.y = h.ry * gH + Math.sin(angle) * h.orbitR;
+
+    if (!levelCompleted && !gameOver && invulnTimer <= 0) {
+      const hitPlayer = Math.hypot(player.x - h.x, player.y - h.y) <= player.radius + h.r - 3;
+      const hitStylus = Math.hypot(stylus.x - h.x, stylus.y - h.y) <= 8 + h.r - 2;
+      if (hitPlayer || hitStylus) {
+        hull = Math.max(0, hull - 1);
+        levelScore = Math.max(0, levelScore - 50);
+        invulnTimer = 1.25;
+        shakeTimer = 0.28;
+        updateHullHUD();
+        hudScore.textContent = String(levelScore);
+        const hx = hitPlayer ? player.x : stylus.x;
+        const hy = hitPlayer ? player.y : stylus.y;
+        emitPulse(hx, hy, "#ff526c");
+        for (let k = 0; k < 12; k++) {
+          const ang = (k / 12) * Math.PI * 2;
+          emitSpark(hx, hy, -Math.cos(ang) * 280, -Math.sin(ang) * 280, "#ff526c");
+        }
+        if (hull <= 0) {
+          triggerGameOver();
+        }
+      }
+    }
+  }
+
+  if (!levelCompleted && !gameOver && activeNodes.length > 0) {
     levelElapsed += dt;
     hudTime.textContent = formatTime(levelElapsed);
 
@@ -835,10 +918,52 @@ function drawArenaMechanisms() {
     gCtx.fillText(active ? "\u2713" : String(node.id), nx, ny + 0.5);
     gCtx.restore();
   }
+  // Interactive enemy obstacles (orbiting saw drones)
+  for (const h of activeHazards) {
+    gCtx.save();
+    gCtx.translate(h.x, h.y);
+    gCtx.rotate(mechTime * 4.5 * Math.sign(h.speed || 1));
+
+    const hGlow = gCtx.createRadialGradient(0, 0, 2, 0, 0, h.r + 12);
+    hGlow.addColorStop(0, "rgba(255, 82, 108, 0.72)");
+    hGlow.addColorStop(1, "rgba(255, 82, 108, 0)");
+    gCtx.fillStyle = hGlow;
+    gCtx.beginPath();
+    gCtx.arc(0, 0, h.r + 12, 0, Math.PI * 2);
+    gCtx.fill();
+
+    // Saw blades
+    gCtx.strokeStyle = "#ff526c";
+    gCtx.fillStyle = "#2b0b15";
+    gCtx.lineWidth = 2;
+    gCtx.beginPath();
+    const spikes = 8;
+    for (let i = 0; i < spikes * 2; i++) {
+      const a = (i / (spikes * 2)) * Math.PI * 2;
+      const rad = i % 2 === 0 ? h.r + 4 : h.r * 0.62;
+      if (i === 0) gCtx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      else gCtx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    gCtx.closePath();
+    gCtx.fill();
+    gCtx.stroke();
+
+    // Core
+    gCtx.fillStyle = "#ffd1d9";
+    gCtx.beginPath();
+    gCtx.arc(0, 0, 3.5, 0, Math.PI * 2);
+    gCtx.fill();
+    gCtx.restore();
+  }
 }
 
 function drawGame() {
-  gCtx.clearRect(0, 0, gW, gH);
+  gCtx.save();
+  if (shakeTimer > 0) {
+    const mag = shakeTimer * 18;
+    gCtx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+  }
+  gCtx.clearRect(-20, -20, gW + 40, gH + 40);
   drawBlueprintGrid(gCtx, gW, gH, 40, 0.07);
   drawArenaMechanisms();
 
@@ -1011,6 +1136,7 @@ function drawGame() {
   gCtx.arc(stylus.x, stylus.y, 6, 0, Math.PI * 2);
   gCtx.fill();
   gCtx.stroke();
+  gCtx.restore();
   gCtx.restore();
 }
 
