@@ -93,8 +93,13 @@ let shakeTimer = 0;
 let mechTime = 0;
 let levelElapsed = 0;
 let levelScore = 0;
+let combo = 1;
+let comboTimer = 0;
+let bestScore = Number(localStorage.getItem("kinetic_pantograph_best") || 0);
 let activeNodes = [];
 let activeHazards = [];
+let activeBonuses = [];
+let floatingTexts = [];
 let outOfOrderCooldown = 0;
 
 // DOM Elements
@@ -110,6 +115,7 @@ const hudRatio = document.getElementById("hudRatio");
 const hudNodes = document.getElementById("hudNodes");
 const hudTime = document.getElementById("hudTime");
 const hudScore = document.getElementById("hudScore");
+const hudCombo = document.getElementById("hudCombo");
 const hudHull = document.getElementById("hudHull");
 const hudTrace = document.getElementById("hudTrace");
 const levelBanner = document.getElementById("levelBanner");
@@ -122,6 +128,7 @@ const overlayStars = document.getElementById("overlayStars");
 const overlayText = document.getElementById("overlayText");
 const statTime = document.getElementById("statTime");
 const statScore = document.getElementById("statScore");
+const statBest = document.getElementById("statBest");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
 const replayLevelBtn = document.getElementById("replayLevelBtn");
 
@@ -173,8 +180,29 @@ function updateHullHUD() {
   hudHull.textContent = "\u2665".repeat(Math.max(0, hull)) + "\u2661".repeat(Math.max(0, MAX_HULL - hull));
 }
 
+function updateComboHUD() {
+  hudCombo.textContent = `x${combo}`;
+}
+
+function spawnFloatingText(x, y, text, color) {
+  floatingTexts.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
+}
+
+function saveBestScore() {
+  if (levelScore > bestScore) {
+    bestScore = levelScore;
+    try {
+      localStorage.setItem("kinetic_pantograph_best", String(bestScore));
+    } catch (_) {
+      // Ignore storage restrictions
+    }
+  }
+  statBest.textContent = String(bestScore);
+}
+
 function triggerGameOver() {
   gameOver = true;
+  saveBestScore();
   overlayBadge.textContent = "HULL BREACHED";
   overlayTitle.textContent = "Mechanism Overloaded!";
   overlayStars.textContent = "\u2606\u2606\u2606";
@@ -194,10 +222,14 @@ function initLevelPuzzle() {
   shakeTimer = 0;
   levelElapsed = 0;
   levelScore = 0;
+  combo = 1;
+  comboTimer = 0;
   outOfOrderCooldown = 0;
+  floatingTexts = [];
   levelOverlay.hidden = true;
   hudTime.textContent = "00:00";
   updateHullHUD();
+  updateComboHUD();
   activeNodes = info.nodes.map((n, idx) => ({
     id: idx + 1,
     rx: n.rx,
@@ -211,28 +243,38 @@ function initLevelPuzzle() {
     x: h.rx * gW,
     y: h.ry * gH,
   }));
+  activeBonuses = [
+    { rx: 0.48, ry: 0.44, r: 12, collected: false, phase: 0 },
+    { rx: 0.78, ry: 0.36, r: 12, collected: false, phase: 1.7 },
+  ];
+  if (selectedLevel >= 2) {
+    activeBonuses.push({ rx: 0.66, ry: 0.78, r: 12, collected: false, phase: 3.1 });
+  }
   updateNodesHUD();
 }
 
 function triggerLevelComplete() {
   levelCompleted = true;
   const timeBonus = Math.max(0, Math.round(300 - levelElapsed * 6));
-  levelScore += timeBonus;
+  const hullBonus = hull === MAX_HULL ? 250 : 0;
+  levelScore += timeBonus + hullBonus;
   hudScore.textContent = String(levelScore);
+  saveBestScore();
 
   const stars = levelElapsed <= 15 ? 3 : levelElapsed <= 30 ? 2 : 1;
   overlayStars.textContent = "\u2605".repeat(stars) + "\u2606".repeat(3 - stars);
   statTime.textContent = formatTime(levelElapsed);
   statScore.textContent = String(levelScore);
 
+  const bonusNote = hullBonus > 0 ? ` | Perfect Hull +${hullBonus}` : "";
   const isFinal = selectedLevel >= TOTAL_LEVELS;
   overlayBadge.textContent = isFinal ? "ALL 3 LEVELS COMPLETE" : "MECHANISM SYNCED";
   overlayTitle.textContent = isFinal
     ? "Grand Synthesis Achieved!"
     : `Level ${selectedLevel} Complete!`;
   overlayText.textContent = isFinal
-    ? "You mastered every gear ratio and locked all kinetic nodes across all 3 levels."
-    : `Calibration time bonus: +${timeBonus}. Next: Level ${selectedLevel + 1} (${LEVELS[selectedLevel].name}).`;
+    ? `Time bonus +${timeBonus}${bonusNote}. You mastered all 3 levels!`
+    : `Time bonus +${timeBonus}${bonusNote}. Next: Level ${selectedLevel + 1} (${LEVELS[selectedLevel].name}).`;
   nextLevelBtn.textContent = isFinal ? "Back to Menu" : "Next Level \u2192";
   levelOverlay.hidden = false;
 }
@@ -736,6 +778,21 @@ function updateGame(dt) {
   if (invulnTimer > 0) invulnTimer -= dt;
   if (shakeTimer > 0) shakeTimer -= dt;
 
+  if (comboTimer > 0) {
+    comboTimer -= dt;
+    if (comboTimer <= 0 && combo > 1) {
+      combo = 1;
+      updateComboHUD();
+    }
+  }
+
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 36 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+
   // Update orbiting enemy hazards & check collisions
   for (const h of activeHazards) {
     const angle = mechTime * h.speed + h.phase;
@@ -748,12 +805,16 @@ function updateGame(dt) {
       if (hitPlayer || hitStylus) {
         hull = Math.max(0, hull - 1);
         levelScore = Math.max(0, levelScore - 50);
+        combo = 1;
+        comboTimer = 0;
         invulnTimer = 1.25;
         shakeTimer = 0.28;
         updateHullHUD();
+        updateComboHUD();
         hudScore.textContent = String(levelScore);
         const hx = hitPlayer ? player.x : stylus.x;
         const hy = hitPlayer ? player.y : stylus.y;
+        spawnFloatingText(hx, hy - 14, "-50", "#ff526c");
         emitPulse(hx, hy, "#ff526c");
         for (let k = 0; k < 12; k++) {
           const ang = (k / 12) * Math.PI * 2;
@@ -761,6 +822,28 @@ function updateGame(dt) {
         }
         if (hull <= 0) {
           triggerGameOver();
+        }
+      }
+    }
+  }
+
+  // Collect golden bonus reward shards
+  if (!levelCompleted && !gameOver) {
+    for (const b of activeBonuses) {
+      if (b.collected) continue;
+      const bx = b.rx * gW;
+      const by = b.ry * gH;
+      const hitStylus = Math.hypot(stylus.x - bx, stylus.y - by) <= b.r + 12;
+      const hitPlayer = Math.hypot(player.x - bx, player.y - by) <= b.r + player.radius;
+      if (hitStylus || hitPlayer) {
+        b.collected = true;
+        levelScore += 150;
+        hudScore.textContent = String(levelScore);
+        spawnFloatingText(bx, by - 12, "+150 BONUS", "#f5b942");
+        emitPulse(bx, by, "#f5b942");
+        for (let k = 0; k < 10; k++) {
+          const ang = (k / 10) * Math.PI * 2;
+          emitSpark(bx, by, -Math.cos(ang) * 220, -Math.sin(ang) * 220, "#f5b942");
         }
       }
     }
@@ -788,7 +871,12 @@ function updateGame(dt) {
           continue;
         }
         node.activated = true;
-        levelScore += 100;
+        const earned = 100 * combo;
+        levelScore += earned;
+        spawnFloatingText(nx, ny - 16, combo > 1 ? `+${earned} x${combo}!` : `+${earned}`, "#38e8ff");
+        combo = Math.min(5, combo + 1);
+        comboTimer = 6.0;
+        updateComboHUD();
         newlyActivated = true;
         emitPulse(nx, ny, "#f5b942");
         for (let k = 0; k < 10; k++) {
@@ -953,6 +1041,49 @@ function drawArenaMechanisms() {
     gCtx.beginPath();
     gCtx.arc(0, 0, 3.5, 0, Math.PI * 2);
     gCtx.fill();
+    gCtx.restore();
+  }
+
+  // Golden Bonus Reward Shards
+  for (const b of activeBonuses) {
+    if (b.collected) continue;
+    const bx = b.rx * gW;
+    const by = b.ry * gH + Math.sin(mechTime * 3.5 + b.phase) * 4;
+    gCtx.save();
+    gCtx.translate(bx, by);
+    gCtx.rotate(mechTime * 2.2 + b.phase);
+
+    const bGlow = gCtx.createRadialGradient(0, 0, 2, 0, 0, b.r + 12);
+    bGlow.addColorStop(0, "rgba(245, 185, 66, 0.7)");
+    bGlow.addColorStop(1, "rgba(245, 185, 66, 0)");
+    gCtx.fillStyle = bGlow;
+    gCtx.beginPath();
+    gCtx.arc(0, 0, b.r + 12, 0, Math.PI * 2);
+    gCtx.fill();
+
+    gCtx.fillStyle = "#f5b942";
+    gCtx.strokeStyle = "#fff5d6";
+    gCtx.lineWidth = 1.6;
+    gCtx.beginPath();
+    gCtx.moveTo(0, -b.r);
+    gCtx.lineTo(b.r * 0.75, 0);
+    gCtx.lineTo(0, b.r);
+    gCtx.lineTo(-b.r * 0.75, 0);
+    gCtx.closePath();
+    gCtx.fill();
+    gCtx.stroke();
+    gCtx.restore();
+  }
+
+  // Floating Score Popups
+  for (const ft of floatingTexts) {
+    const a = Math.max(0, ft.life / ft.maxLife);
+    gCtx.save();
+    gCtx.globalAlpha = a;
+    gCtx.fillStyle = ft.color;
+    gCtx.font = "800 14px Segoe UI, sans-serif";
+    gCtx.textAlign = "center";
+    gCtx.fillText(ft.text, ft.x, ft.y);
     gCtx.restore();
   }
 }
