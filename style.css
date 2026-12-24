@@ -328,6 +328,23 @@ body {
   color: var(--text-muted);
 }
 
+.hud-status.urgent {
+  color: #ff526c;
+  animation: timerPulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes timerPulse {
+  from {
+    opacity: 0.7;
+    transform: scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
 .arena-wrapper {
   position: relative;
   flex: 1;

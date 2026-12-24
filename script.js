@@ -12,6 +12,7 @@ const LEVELS = [
     id: 1,
     name: "Calibration",
     ratio: 1.5,
+    timeLimit: 60,
     nodes: [
       { rx: 0.52, ry: 0.34, r: 22 },
       { rx: 0.72, ry: 0.52, r: 22 },
@@ -32,6 +33,7 @@ const LEVELS = [
     id: 2,
     name: "Harmonic Ratio",
     ratio: 1.8,
+    timeLimit: 75,
     nodes: [
       { rx: 0.44, ry: 0.24, r: 20 },
       { rx: 0.72, ry: 0.28, r: 20 },
@@ -56,6 +58,7 @@ const LEVELS = [
     id: 3,
     name: "Grand Synthesis",
     ratio: 2.1,
+    timeLimit: 90,
     nodes: [
       { rx: 0.42, ry: 0.2, r: 19 },
       { rx: 0.68, ry: 0.22, r: 19 },
@@ -93,6 +96,8 @@ let invulnTimer = 0;
 let shakeTimer = 0;
 let mechTime = 0;
 let levelElapsed = 0;
+let timeRemaining = 60;
+let lastWarnSec = -1;
 let levelScore = 0;
 let combo = 1;
 let comboTimer = 0;
@@ -319,14 +324,14 @@ function saveBestScore() {
   statBest.textContent = String(bestScore);
 }
 
-function triggerGameOver() {
+function triggerGameOver(badge = "HULL BREACHED", message = "Avoid the orbiting saw drones while guiding your stylus to the nodes.") {
   gameOver = true;
   playSfx("gameover");
   saveBestScore();
-  overlayBadge.textContent = "HULL BREACHED";
-  overlayTitle.textContent = "Mechanism Overloaded!";
+  overlayBadge.textContent = badge;
+  overlayTitle.textContent = badge === "TIME EXPIRED" ? "Time's Up!" : "Mechanism Overloaded!";
   overlayStars.textContent = "\u2606\u2606\u2606";
-  overlayText.textContent = "Avoid the orbiting saw drones while guiding your stylus to the nodes.";
+  overlayText.textContent = message;
   statTime.textContent = formatTime(levelElapsed);
   statScore.textContent = String(levelScore);
   nextLevelBtn.textContent = "Retry Level";
@@ -341,13 +346,16 @@ function initLevelPuzzle() {
   invulnTimer = 0;
   shakeTimer = 0;
   levelElapsed = 0;
+  timeRemaining = info.timeLimit || 60;
+  lastWarnSec = -1;
   levelScore = 0;
   combo = 1;
   comboTimer = 0;
   outOfOrderCooldown = 0;
   floatingTexts = [];
   levelOverlay.hidden = true;
-  hudTime.textContent = "00:00";
+  hudTime.textContent = formatTime(timeRemaining);
+  hudTime.classList.remove("urgent");
   updateHullHUD();
   updateComboHUD();
   activeNodes = info.nodes.map((n, idx) => ({
@@ -1021,7 +1029,19 @@ function updateGame(dt) {
 
   if (!levelCompleted && !gameOver && activeNodes.length > 0) {
     levelElapsed += dt;
-    hudTime.textContent = formatTime(levelElapsed);
+    timeRemaining = Math.max(0, timeRemaining - dt);
+    hudTime.textContent = formatTime(timeRemaining);
+    const isUrgent = timeRemaining <= 15;
+    hudTime.classList.toggle("urgent", isUrgent);
+    const wholeSec = Math.ceil(timeRemaining);
+    if (wholeSec <= 5 && wholeSec > 0 && wholeSec !== lastWarnSec) {
+      lastWarnSec = wholeSec;
+      playSfx("warn");
+    }
+    if (timeRemaining <= 0) {
+      triggerGameOver("TIME EXPIRED", "The mechanism clock ran out! Retry for a faster calibration.");
+      return;
+    }
 
     const nextTarget = getNextTargetNode();
     let newlyActivated = false;
