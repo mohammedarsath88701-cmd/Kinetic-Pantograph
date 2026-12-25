@@ -1,5 +1,5 @@
 // ============================================
-// KINETIC PANTOGRAPH - Phase 23: Responsive Keyboard & Touch Controls
+// KINETIC PANTOGRAPH - Phase 24: Layered Audio & Level Themes
 // Animated Background, Start Screen, Main
 // Character, Pantograph Kinematics, Controls,
 // Mechanical Gears, Rotating Objects & Puzzles
@@ -355,14 +355,48 @@ function recordLevelCompletion() {
 }
 
 // ============================================
-// Phase 7: Web Audio SFX & Background Music
+// Phase 24: Web Audio Sound Effects, Level Music & Audio Transitions
 // ============================================
 let audioCtx = null;
 let masterGainNode = null;
+let sfxGainNode = null;
+let musicGainNode = null;
+let musicTrackGains = [];
 let audioEnabled = gameSettings.masterSound;
 let musicInterval = null;
 let musicStep = 0;
+let activeMusicTrack = null;
 let settingsReturnFocus = null;
+
+const MUSIC_TRACKS = [
+  {
+    tempo: 470,
+    lead: [261.63, 329.63, 392, 329.63, 293.66, 349.23, 392, 329.63],
+    bass: [130.81, 146.83, 164.81, 146.83],
+    chords: [
+      [261.63, 329.63, 392],
+      [293.66, 349.23, 440],
+    ],
+  },
+  {
+    tempo: 390,
+    lead: [196, 246.94, 293.66, 369.99, 329.63, 293.66, 246.94, 220],
+    bass: [98, 123.47, 146.83, 110],
+    chords: [
+      [196, 246.94, 293.66],
+      [220, 261.63, 329.63],
+    ],
+  },
+  {
+    tempo: 330,
+    lead: [220, 329.63, 440, 523.25, 440, 587.33, 659.25, 523.25],
+    bass: [110, 146.83, 164.81, 130.81],
+    chords: [
+      [220, 329.63, 440],
+      [261.63, 329.63, 523.25],
+    ],
+  },
+];
 
 function saveGameSettings() {
   try {
@@ -405,15 +439,30 @@ function applyMasterSound(enabled) {
   if (enabled) {
     const ctx = ensureAudio();
     if (ctx && masterGainNode) {
-      masterGainNode.gain.setTargetAtTime(1, ctx.currentTime, 0.015);
+      rampAudioGain(masterGainNode, 1, 0.04);
     }
-    if (gameActive) startMusicLoop();
+    if (gameActive) startMusicLoop(selectedLevel - 1);
   } else {
-    if (audioCtx && masterGainNode) {
-      masterGainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.015);
-    }
-    stopMusicLoop();
+    if (masterGainNode) rampAudioGain(masterGainNode, 0, 0.035);
+    stopMusicLoop(0.18);
   }
+}
+
+function rampAudioGain(gainNode, value, timeConstant) {
+  if (!audioCtx || !gainNode) return;
+  const now = audioCtx.currentTime;
+  const parameter = gainNode.gain;
+  if (typeof parameter.cancelAndHoldAtTime === "function") {
+    parameter.cancelAndHoldAtTime(now);
+  } else {
+    parameter.cancelScheduledValues(now);
+  }
+  parameter.setTargetAtTime(value, now, timeConstant);
+}
+
+function updateAudioMix() {
+  rampAudioGain(sfxGainNode, gameSettings.sfxVolume, 0.04);
+  rampAudioGain(musicGainNode, gameSettings.musicVolume, 0.08);
 }
 
 function setMasterSound(enabled) {
@@ -447,8 +496,20 @@ function ensureAudio() {
   }
   if (!masterGainNode) {
     masterGainNode = audioCtx.createGain();
-    masterGainNode.gain.value = 1;
     masterGainNode.connect(audioCtx.destination);
+    sfxGainNode = audioCtx.createGain();
+    sfxGainNode.gain.value = gameSettings.sfxVolume;
+    sfxGainNode.connect(masterGainNode);
+    musicGainNode = audioCtx.createGain();
+    musicGainNode.gain.value = gameSettings.musicVolume;
+    musicGainNode.connect(masterGainNode);
+    musicTrackGains = MUSIC_TRACKS.map(() => {
+      const trackGain = audioCtx.createGain();
+      trackGain.gain.value = 0;
+      trackGain.connect(musicGainNode);
+      return trackGain;
+    });
+    masterGainNode.gain.value = audioEnabled ? 1 : 0;
   }
   if (audioCtx.state === "suspended") {
     audioCtx.resume().catch(() => { });
@@ -456,11 +517,14 @@ function ensureAudio() {
   return audioCtx;
 }
 
-function playTone(freq, duration, type = "sine", volume = 0.08, slideTo = null, bus = "sfx") {
-  const scaledVolume = volume * (bus === "music" ? gameSettings.musicVolume : gameSettings.sfxVolume);
-  if (scaledVolume <= 0) return;
+function playTone(freq, duration, type = "sine", volume = 0.08, slideTo = null, bus = "sfx", trackIndex = activeMusicTrack) {
+  if (volume <= 0) return;
   const ctx = ensureAudio();
   if (!ctx) return;
+  const outputNode = bus === "music"
+    ? musicTrackGains[trackIndex] || musicGainNode
+    : sfxGainNode;
+  if (!outputNode) return;
   const now = ctx.currentTime;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -469,70 +533,150 @@ function playTone(freq, duration, type = "sine", volume = 0.08, slideTo = null, 
   if (slideTo !== null) {
     osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + duration);
   }
-  gain.gain.setValueAtTime(scaledVolume, now);
+  const attack = Math.min(0.012, duration * 0.2);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.001, volume), now + attack);
   gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
   osc.connect(gain);
-  gain.connect(masterGainNode || ctx.destination);
+  gain.connect(outputNode);
   osc.start(now);
   osc.stop(now + duration);
+}
+
+function playSfxSequence(notes) {
+  notes.forEach((note) => {
+    setTimeout(() => {
+      playTone(note.freq, note.duration, note.type, note.volume, note.slideTo);
+    }, note.delay || 0);
+  });
 }
 
 function playSfx(name) {
   if (!audioEnabled) return;
   switch (name) {
     case "click":
-      playTone(520, 0.06, "triangle", 0.05, 680);
+      playTone(520, 0.055, "triangle", 0.045, 720);
       break;
     case "node":
-      playTone(440, 0.14, "sine", 0.09, 660);
-      setTimeout(() => playTone(660, 0.16, "triangle", 0.07, 880), 65);
+      playSfxSequence([
+        { freq: 440, duration: 0.16, type: "sine", volume: 0.075, slideTo: 554 },
+        { freq: 659.25, duration: 0.19, type: "triangle", volume: 0.065, delay: 55, slideTo: 880 },
+        { freq: 880, duration: 0.2, type: "sine", volume: 0.035, delay: 105 },
+      ]);
       break;
     case "bonus":
-      playTone(740, 0.1, "sine", 0.08, 1040);
-      setTimeout(() => playTone(1040, 0.14, "sine", 0.07, 1320), 60);
+      playSfxSequence([523.25, 659.25, 783.99, 1046.5].map((freq, index) => ({
+        freq,
+        duration: 0.18,
+        type: index === 2 ? "triangle" : "sine",
+        volume: 0.065 - index * 0.008,
+        delay: index * 48,
+      })));
       break;
     case "hit":
-      playTone(170, 0.22, "sawtooth", 0.09, 65);
+      playTone(155, 0.28, "sawtooth", 0.085, 48);
+      playTone(92, 0.2, "triangle", 0.04, 55);
       break;
     case "warn":
-      playTone(260, 0.12, "square", 0.04, 190);
+      playTone(294, 0.11, "triangle", 0.045, 220);
+      setTimeout(() => playTone(220, 0.13, "sine", 0.035, 185), 105);
       break;
     case "win":
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        setTimeout(() => playTone(f, 0.22, "triangle", 0.08), i * 95);
-      });
+      playSfxSequence([523.25, 659.25, 783.99, 1046.5].map((freq, index) => ({
+        freq,
+        duration: 0.34,
+        type: index === 3 ? "sine" : "triangle",
+        volume: 0.075,
+        delay: index * 110,
+      })));
       break;
     case "gameover":
-      [320, 260, 190].forEach((f, i) => {
-        setTimeout(() => playTone(f, 0.24, "sawtooth", 0.06), i * 120);
-      });
+      playSfxSequence([320, 260, 190].map((freq, index) => ({
+        freq,
+        duration: 0.29,
+        type: index === 2 ? "sawtooth" : "triangle",
+        volume: 0.06,
+        delay: index * 145,
+      })));
       break;
     case "trace":
-      playTone(player.traceOn ? 620 : 380, 0.07, "sine", 0.05);
+      playTone(player.traceOn ? 620 : 380, 0.085, "sine", 0.05);
+      break;
+    case "start":
+      playSfxSequence([
+        { freq: 392, duration: 0.2, type: "triangle", volume: 0.055 },
+        { freq: 523.25, duration: 0.28, type: "sine", volume: 0.065, delay: 75 },
+      ]);
+      break;
+    case "pause":
+      playTone(440, 0.11, "triangle", 0.045, 330);
+      break;
+    case "resume":
+      playTone(330, 0.14, "triangle", 0.045, 494);
       break;
   }
 }
 
-const MUSIC_NOTES = [220, 261.63, 329.63, 293.66, 220, 261.63, 392.0, 329.63];
-
-function startMusicLoop() {
-  if (musicInterval || !audioEnabled) return;
-  musicInterval = setInterval(() => {
-    if (!audioEnabled || !gameActive || isPaused || levelCompleted || gameOver) return;
-    const freq = MUSIC_NOTES[musicStep % MUSIC_NOTES.length];
-    playTone(freq, 0.32, "sine", 0.022, null, "music");
-    if (musicStep % 2 === 0) {
-      playTone(freq * 0.5, 0.45, "triangle", 0.018, null, "music");
-    }
-    musicStep += 1;
-  }, 420);
+function playMusicStep() {
+  if (!audioEnabled || !gameActive || isPaused || levelCompleted || gameOver || activeMusicTrack === null) return;
+  const track = MUSIC_TRACKS[activeMusicTrack];
+  if (!track) return;
+  const step = musicStep;
+  const beatSeconds = track.tempo / 1000;
+  const lead = track.lead[step % track.lead.length];
+  playTone(lead, beatSeconds * 0.82, step % 4 === 2 ? "triangle" : "sine", 0.052, null, "music", activeMusicTrack);
+  if (step % 2 === 0) {
+    const bass = track.bass[(step / 2) % track.bass.length];
+    playTone(bass, beatSeconds * 1.7, "triangle", 0.035, null, "music", activeMusicTrack);
+  }
+  if (step % 4 === 0) {
+    const chord = track.chords[(step / 4) % track.chords.length];
+    chord.forEach((freq) => {
+      playTone(freq, beatSeconds * 3.7, "sine", 0.012, null, "music", activeMusicTrack);
+    });
+  }
+  musicStep += 1;
 }
 
-function stopMusicLoop() {
+function startMusicLoop(trackIndex = selectedLevel - 1) {
+  if (!audioEnabled) return;
+  const ctx = ensureAudio();
+  if (!ctx || !musicTrackGains[trackIndex]) return;
+  const trackChanged = activeMusicTrack !== trackIndex;
+  if (trackChanged) {
+    if (activeMusicTrack !== null && musicTrackGains[activeMusicTrack]) {
+      rampAudioGain(musicTrackGains[activeMusicTrack], 0, 0.38);
+    }
+    if (musicInterval) {
+      clearInterval(musicInterval);
+      musicInterval = null;
+    }
+    activeMusicTrack = trackIndex;
+    musicStep = 0;
+  }
+  const shouldPlay = gameActive && !isPaused && !levelCompleted && !gameOver;
+  rampAudioGain(musicTrackGains[trackIndex], shouldPlay ? 1 : 0, 0.38);
+  if (musicInterval) return;
+  playMusicStep();
+  musicInterval = setInterval(() => {
+    playMusicStep();
+  }, MUSIC_TRACKS[trackIndex].tempo);
+}
+
+function fadeMusicOut(timeConstant = 0.35) {
+  if (activeMusicTrack !== null && musicTrackGains[activeMusicTrack]) {
+    rampAudioGain(musicTrackGains[activeMusicTrack], 0, timeConstant);
+  }
+  activeMusicTrack = null;
+  musicStep = 0;
+}
+
+function stopMusicLoop(timeConstant = 0.35) {
   if (musicInterval) {
     clearInterval(musicInterval);
     musicInterval = null;
   }
+  fadeMusicOut(timeConstant);
 }
 
 if (audioToggleBtn) {
@@ -555,11 +699,13 @@ settingsModal.addEventListener("click", (event) => {
 masterSoundToggle.addEventListener("change", () => setMasterSound(masterSoundToggle.checked));
 sfxVolumeInput.addEventListener("input", () => {
   gameSettings.sfxVolume = Number(sfxVolumeInput.value);
+  updateAudioMix();
   updateSettingsUI();
 });
 sfxVolumeInput.addEventListener("change", saveGameSettings);
 musicVolumeInput.addEventListener("input", () => {
   gameSettings.musicVolume = Number(musicVolumeInput.value);
+  updateAudioMix();
   updateSettingsUI();
 });
 musicVolumeInput.addEventListener("change", saveGameSettings);
@@ -577,6 +723,7 @@ backgroundAnimationsToggle.addEventListener("change", () => {
 resetSettingsBtn.addEventListener("click", () => {
   Object.assign(gameSettings, DEFAULT_SETTINGS);
   applyMasterSound(gameSettings.masterSound);
+  updateAudioMix();
   updateSettingsUI();
   updateArenaVisualSettings();
   resizeBgCanvas();
@@ -667,6 +814,7 @@ function saveBestScore() {
 
 function triggerGameOver(badge = "HULL BREACHED", message = "Avoid the orbiting saw drones while guiding your stylus to the nodes.") {
   gameOver = true;
+  stopMusicLoop();
   playSfx("gameover");
   saveBestScore();
   completionCard.classList.remove("level-complete", "final-victory");
@@ -799,6 +947,7 @@ function beginLevelThreeCore() {
 function triggerLevelComplete() {
   if (levelCompleted || gameOver) return;
   levelCompleted = true;
+  stopMusicLoop();
   recordLevelCompletion();
   playSfx("win");
   const baseScore = levelScore;
@@ -888,15 +1037,19 @@ function pauseGame() {
   if (!gameActive || levelCompleted || gameOver || isPaused) return;
   isPaused = true;
   clearKeys();
+  if (activeMusicTrack !== null) {
+    rampAudioGain(musicTrackGains[activeMusicTrack], 0, 0.24);
+  }
   pauseOverlay.hidden = false;
-  playSfx("click");
+  playSfx("pause");
 }
 
 function resumeGame() {
   if (!isPaused) return;
   isPaused = false;
   pauseOverlay.hidden = true;
-  playSfx("click");
+  startMusicLoop(selectedLevel - 1);
+  playSfx("resume");
   gameCanvas.focus();
 }
 
@@ -905,6 +1058,7 @@ function restartCurrentLevel() {
   pauseOverlay.hidden = true;
   initLevelPuzzle();
   resetPlayer();
+  startMusicLoop(selectedLevel - 1);
   playSfx("click");
   gameCanvas.focus();
 }
@@ -940,8 +1094,8 @@ function showGameScreen() {
   resetPlayer();
   updateTraceHUD();
   ensureAudio();
-  playSfx("click");
-  startMusicLoop();
+  playSfx("start");
+  startMusicLoop(selectedLevel - 1);
   gameCanvas.focus();
 }
 
