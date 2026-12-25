@@ -1,1 +1,1929 @@
+// ============================================
+// KINETIC PANTOGRAPH - Phase 14: Grand Synthesis Finale
+// Animated Background, Start Screen, Main
+// Character, Pantograph Kinematics, Controls,
+// Mechanical Gears, Rotating Objects & Puzzles
+// ============================================
 
+const TOTAL_LEVELS = 3;
+
+const LEVELS = [
+  {
+    id: 1,
+    name: "Calibration",
+    ratio: 1.5,
+    timeLimit: 60,
+    nodes: [
+      { rx: 0.52, ry: 0.34, r: 22 },
+      { rx: 0.72, ry: 0.52, r: 22 },
+      { rx: 0.58, ry: 0.74, r: 22 },
+    ],
+    gears: [
+      { rx: 0.78, ry: 0.24, r: 44, teeth: 14, speed: 0.55, color: "rgba(245, 185, 66, 0.42)" },
+      { rx: 0.87, ry: 0.35, r: 30, teeth: 10, speed: -0.82, color: "rgba(56, 232, 255, 0.36)" },
+    ],
+    rotors: [
+      { rx: 0.62, ry: 0.52, r: 78, speed: 0.45, color: "rgba(56, 232, 255, 0.35)" },
+    ],
+    hazards: [
+      { type: "orbit", rx: 0.62, ry: 0.52, orbitR: 118, r: 14, speed: 0.9, phase: 0 },
+    ],
+  },
+  {
+    id: 2,
+    name: "Harmonic Ratio",
+    ratio: 1.8,
+    timeLimit: 75,
+    nodes: [
+      { rx: 0.44, ry: 0.24, r: 20 },
+      { rx: 0.72, ry: 0.28, r: 20 },
+      { rx: 0.82, ry: 0.64, r: 20 },
+      { rx: 0.54, ry: 0.72, r: 20 },
+    ],
+    gears: [
+      { rx: 0.28, ry: 0.22, r: 42, teeth: 14, speed: 0.65, color: "rgba(245, 185, 66, 0.42)" },
+      { rx: 0.36, ry: 0.32, r: 28, teeth: 10, speed: -0.98, color: "rgba(56, 232, 255, 0.38)" },
+      { rx: 0.84, ry: 0.28, r: 38, teeth: 12, speed: 0.75, color: "rgba(245, 185, 66, 0.36)" },
+      { rx: 0.78, ry: 0.74, r: 36, teeth: 12, speed: -0.88, color: "rgba(56, 232, 255, 0.4)" },
+      { rx: 0.86, ry: 0.66, r: 22, teeth: 8, speed: 1.4, color: "rgba(245, 185, 66, 0.44)" },
+    ],
+    platforms: [
+      { rx: 0.56, ry: 0.32, w: 96, h: 18, rangeX: 90, rangeY: 0, speed: 0.85, phase: 0 },
+      { rx: 0.42, ry: 0.68, w: 96, h: 18, rangeX: 0, rangeY: 64, speed: 0.95, phase: 1.5 },
+    ],
+    rotors: [
+      { rx: 0.62, ry: 0.48, r: 96, speed: 0.6, color: "rgba(56, 232, 255, 0.36)" },
+      { rx: 0.62, ry: 0.48, r: 62, speed: -0.85, color: "rgba(245, 185, 66, 0.34)" },
+    ],
+    hazards: [
+      { type: "orbit", rx: 0.62, ry: 0.48, orbitR: 128, r: 14, speed: 1.15, phase: 0 },
+      { type: "orbit", rx: 0.62, ry: 0.48, orbitR: 72, r: 13, speed: -1.4, phase: Math.PI },
+      { type: "patrol", rx: 0.62, ry: 0.5, rangeX: 170, rangeY: 0, r: 13, speed: 1.35, phase: 0.6 },
+    ],
+  },
+  {
+    id: 3,
+    name: "Grand Synthesis",
+    ratio: 2.1,
+    timeLimit: 105,
+    nodes: [
+      { rx: 0.42, ry: 0.2, r: 19 },
+      { rx: 0.68, ry: 0.22, r: 19 },
+      { rx: 0.86, ry: 0.44, r: 19 },
+      { rx: 0.74, ry: 0.76, r: 19 },
+      { rx: 0.46, ry: 0.68, r: 19 },
+    ],
+    gears: [
+      { rx: 0.24, ry: 0.2, r: 46, teeth: 16, speed: 0.72, color: "rgba(245, 185, 66, 0.44)" },
+      { rx: 0.33, ry: 0.3, r: 28, teeth: 10, speed: -1.15, color: "rgba(56, 232, 255, 0.4)" },
+      { rx: 0.84, ry: 0.22, r: 40, teeth: 14, speed: 0.84, color: "rgba(56, 232, 255, 0.38)" },
+      { rx: 0.88, ry: 0.76, r: 34, teeth: 12, speed: -0.95, color: "rgba(245, 185, 66, 0.4)" },
+    ],
+    platforms: [
+      { rx: 0.54, ry: 0.36, w: 86, h: 16, rangeX: 104, rangeY: 0, speed: 1.05, phase: 0.8 },
+      { rx: 0.52, ry: 0.7, w: 82, h: 16, rangeX: 0, rangeY: 72, speed: -1.15, phase: 1.7 },
+    ],
+    rotors: [
+      { rx: 0.64, ry: 0.48, r: 112, speed: 0.68, color: "rgba(56, 232, 255, 0.38)" },
+      { rx: 0.64, ry: 0.48, r: 78, speed: -0.92, color: "rgba(245, 185, 66, 0.36)" },
+      { rx: 0.64, ry: 0.48, r: 46, speed: 1.25, color: "rgba(56, 232, 255, 0.32)" },
+    ],
+    hazards: [
+      { type: "orbit", rx: 0.64, ry: 0.48, orbitR: 138, r: 14, speed: 1.25, phase: 0 },
+      { type: "orbit", rx: 0.64, ry: 0.48, orbitR: 88, r: 13, speed: -1.55, phase: 2.1 },
+      { type: "orbit", rx: 0.64, ry: 0.48, orbitR: 48, r: 12, speed: 1.9, phase: 4.2 },
+      { type: "beam", rx: 0.64, ry: 0.48, length: 270, width: 9, speed: 0.62, phase: 0.3 },
+      { type: "beam", rx: 0.64, ry: 0.48, length: 210, width: 8, speed: -0.83, phase: 1.9 },
+    ],
+  },
+];
+
+let selectedLevel = 1;
+let gameActive = false;
+let isPaused = false;
+let levelCompleted = false;
+let gameOver = false;
+let hull = 3;
+const MAX_HULL = 3;
+let lives = 3;
+const MAX_LIVES = 3;
+let invulnTimer = 0;
+let shakeTimer = 0;
+let mechTime = 0;
+let levelElapsed = 0;
+let timeRemaining = 60;
+let lastWarnSec = -1;
+let levelScore = 0;
+let combo = 1;
+let comboTimer = 0;
+let bestScore = Number(localStorage.getItem("kinetic_pantograph_best") || 0);
+let activeNodes = [];
+let activeHazards = [];
+let activeBonuses = [];
+let activePlatforms = [];
+let floatingTexts = [];
+let outOfOrderCooldown = 0;
+const bossState = {
+  active: false,
+  defeated: false,
+  health: 5,
+  maxHealth: 5,
+  hitCooldown: 0,
+  exposed: false,
+  wasExposed: false,
+  x: 0,
+  y: 0,
+  targetX: 0,
+  targetY: 0,
+};
+
+// DOM Elements
+const startScreen = document.getElementById("startScreen");
+const gameScreen = document.getElementById("gameScreen");
+const startBtn = document.getElementById("startBtn");
+const backBtn = document.getElementById("backBtn");
+const howToBtn = document.getElementById("howToBtn");
+const closeModalBtn = document.getElementById("closeModalBtn");
+const howToModal = document.getElementById("howToModal");
+const hudLevel = document.getElementById("hudLevel");
+const hudRatio = document.getElementById("hudRatio");
+const hudNodes = document.getElementById("hudNodes");
+const hudTime = document.getElementById("hudTime");
+const hudScore = document.getElementById("hudScore");
+const hudCombo = document.getElementById("hudCombo");
+const hudHull = document.getElementById("hudHull");
+const hudLives = document.getElementById("hudLives");
+const hudTrace = document.getElementById("hudTrace");
+const audioToggleBtn = document.getElementById("audioToggleBtn");
+const pauseBtn = document.getElementById("pauseBtn");
+const pauseOverlay = document.getElementById("pauseOverlay");
+const resumeBtn = document.getElementById("resumeBtn");
+const restartBtn = document.getElementById("restartBtn");
+const pauseMenuBtn = document.getElementById("pauseMenuBtn");
+const levelBanner = document.getElementById("levelBanner");
+const objectiveText = document.getElementById("objectiveText");
+const bossHud = document.getElementById("bossHud");
+const bossHealthText = document.getElementById("bossHealthText");
+const bossHealthFill = document.getElementById("bossHealthFill");
+const bossHealthTrack = bossHud.querySelector(".boss-health-track");
+const arenaWrapper = gameScreen.querySelector(".arena-wrapper");
+const levelCards = document.querySelectorAll(".level-card");
+const levelOverlay = document.getElementById("levelOverlay");
+const overlayBadge = document.getElementById("overlayBadge");
+const overlayTitle = document.getElementById("overlayTitle");
+const overlayStars = document.getElementById("overlayStars");
+const overlayText = document.getElementById("overlayText");
+const statTime = document.getElementById("statTime");
+const statScore = document.getElementById("statScore");
+const statBest = document.getElementById("statBest");
+const nextLevelBtn = document.getElementById("nextLevelBtn");
+const replayLevelBtn = document.getElementById("replayLevelBtn");
+
+// ============================================
+// Phase 7: Web Audio SFX & Background Music
+// ============================================
+let audioCtx = null;
+let audioEnabled = true;
+let musicInterval = null;
+let musicStep = 0;
+
+function ensureAudio() {
+  if (!audioEnabled) return null;
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    audioCtx = new AudioContextClass();
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => { });
+  }
+  return audioCtx;
+}
+
+function playTone(freq, duration, type = "sine", volume = 0.08, slideTo = null) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (slideTo !== null) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + duration);
+  }
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playSfx(name) {
+  if (!audioEnabled) return;
+  switch (name) {
+    case "click":
+      playTone(520, 0.06, "triangle", 0.05, 680);
+      break;
+    case "node":
+      playTone(440, 0.14, "sine", 0.09, 660);
+      setTimeout(() => playTone(660, 0.16, "triangle", 0.07, 880), 65);
+      break;
+    case "bonus":
+      playTone(740, 0.1, "sine", 0.08, 1040);
+      setTimeout(() => playTone(1040, 0.14, "sine", 0.07, 1320), 60);
+      break;
+    case "hit":
+      playTone(170, 0.22, "sawtooth", 0.09, 65);
+      break;
+    case "warn":
+      playTone(260, 0.12, "square", 0.04, 190);
+      break;
+    case "win":
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        setTimeout(() => playTone(f, 0.22, "triangle", 0.08), i * 95);
+      });
+      break;
+    case "gameover":
+      [320, 260, 190].forEach((f, i) => {
+        setTimeout(() => playTone(f, 0.24, "sawtooth", 0.06), i * 120);
+      });
+      break;
+    case "trace":
+      playTone(player.traceOn ? 620 : 380, 0.07, "sine", 0.05);
+      break;
+  }
+}
+
+const MUSIC_NOTES = [220, 261.63, 329.63, 293.66, 220, 261.63, 392.0, 329.63];
+
+function startMusicLoop() {
+  if (musicInterval || !audioEnabled) return;
+  musicInterval = setInterval(() => {
+    if (!audioEnabled || !gameActive || isPaused || levelCompleted || gameOver) return;
+    const freq = MUSIC_NOTES[musicStep % MUSIC_NOTES.length];
+    playTone(freq, 0.32, "sine", 0.022);
+    if (musicStep % 2 === 0) {
+      playTone(freq * 0.5, 0.45, "triangle", 0.018);
+    }
+    musicStep += 1;
+  }, 420);
+}
+
+function stopMusicLoop() {
+  if (musicInterval) {
+    clearInterval(musicInterval);
+    musicInterval = null;
+  }
+}
+
+if (audioToggleBtn) {
+  audioToggleBtn.addEventListener("click", () => {
+    audioEnabled = !audioEnabled;
+    audioToggleBtn.textContent = audioEnabled ? "\uD83D\uDD0A Audio" : "\uD83D\uDD07 Muted";
+    if (audioEnabled) {
+      ensureAudio();
+      playSfx("click");
+      if (gameActive) startMusicLoop();
+    } else {
+      stopMusicLoop();
+    }
+  });
+}
+
+// Level Selection (Strictly 1 to 3)
+levelCards.forEach((card) => {
+  card.addEventListener("click", () => {
+    const levelNum = Number(card.dataset.level);
+    if (levelNum < 1 || levelNum > TOTAL_LEVELS) return;
+    selectedLevel = levelNum;
+    levelCards.forEach((c) => c.classList.remove("selected"));
+    card.classList.add("selected");
+  });
+});
+
+function formatTime(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+}
+
+function getNextTargetNode() {
+  return activeNodes.find((n) => !n.activated) || null;
+}
+
+function updateObjectiveHUD(message) {
+  if (message) {
+    objectiveText.textContent = message;
+    return;
+  }
+  const next = getNextTargetNode();
+  if (!next) {
+    objectiveText.textContent = "Objective: Complete!";
+  } else if (selectedLevel === 1) {
+    objectiveText.textContent = `Objective: Lock Node ${next.id} (${activeNodes.filter((n) => n.activated).length}/${activeNodes.length})`;
+  } else if (selectedLevel === 2) {
+    objectiveText.textContent = `Objective: Charge all ${activeNodes.length} Nodes (${activeNodes.filter((n) => n.activated).length}/${activeNodes.length})`;
+  } else {
+    objectiveText.textContent = next
+      ? `Phase 1/2 · Trace Relay ${next.id} in order (${activeNodes.filter((n) => n.activated).length}/${activeNodes.length})`
+      : bossState.active
+        ? `Phase 2/2 · Strike the exposed core (${bossState.health} hits left)`
+        : "Phase 2/2 · Synthesis core unlocking...";
+  }
+}
+
+function updateNodesHUD() {
+  const done = activeNodes.filter((n) => n.activated).length;
+  hudNodes.textContent = `${done} / ${activeNodes.length}`;
+  hudScore.textContent = String(levelScore);
+  updateObjectiveHUD();
+}
+
+function updateHullHUD() {
+  hudHull.textContent = "\u2665".repeat(Math.max(0, hull)) + "\u2661".repeat(Math.max(0, MAX_HULL - hull));
+  hudHull.setAttribute("aria-label", `Health: ${hull} of ${MAX_HULL}`);
+}
+
+function updateLivesHUD() {
+  hudLives.textContent = String(lives);
+  hudLives.setAttribute("aria-label", `Lives: ${lives} of ${MAX_LIVES}`);
+}
+
+function updateComboHUD() {
+  hudCombo.textContent = `x${combo}`;
+}
+
+function spawnFloatingText(x, y, text, color) {
+  floatingTexts.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
+}
+
+function saveBestScore() {
+  if (levelScore > bestScore) {
+    bestScore = levelScore;
+    try {
+      localStorage.setItem("kinetic_pantograph_best", String(bestScore));
+    } catch (_) {
+      // Ignore storage restrictions
+    }
+  }
+  statBest.textContent = String(bestScore);
+}
+
+function triggerGameOver(badge = "HULL BREACHED", message = "Avoid the orbiting saw drones while guiding your stylus to the nodes.") {
+  gameOver = true;
+  playSfx("gameover");
+  saveBestScore();
+  overlayBadge.textContent = badge;
+  overlayTitle.textContent = badge === "TIME EXPIRED" ? "Time's Up!" : "Game Over";
+  overlayStars.textContent = "\u2606\u2606\u2606";
+  overlayText.textContent = message;
+  statTime.textContent = formatTime(levelElapsed);
+  statScore.textContent = String(levelScore);
+  nextLevelBtn.textContent = "Restart Run";
+  replayLevelBtn.textContent = "Main Menu";
+  levelOverlay.hidden = false;
+}
+
+function initLevelPuzzle() {
+  const info = LEVELS[selectedLevel - 1];
+  levelCompleted = false;
+  gameOver = false;
+  hull = MAX_HULL;
+  invulnTimer = selectedLevel >= 2 ? 1.8 : 0;
+  shakeTimer = 0;
+  levelElapsed = 0;
+  timeRemaining = info.timeLimit || 60;
+  lastWarnSec = -1;
+  levelScore = 0;
+  combo = 1;
+  comboTimer = 0;
+  outOfOrderCooldown = 0;
+  floatingTexts = [];
+  bossState.active = false;
+  bossState.defeated = false;
+  bossState.maxHealth = selectedLevel === 3 ? 3 : 5;
+  bossState.health = bossState.maxHealth;
+  bossState.hitCooldown = 0;
+  bossState.exposed = false;
+  bossState.wasExposed = false;
+  bossHud.hidden = true;
+  bossHud.querySelector(".boss-label").textContent = "GEARWARDEN CORE";
+  levelOverlay.hidden = true;
+  nextLevelBtn.textContent = "Next Level \u2192";
+  replayLevelBtn.textContent = "Replay";
+  hudTime.textContent = formatTime(timeRemaining);
+  hudTime.classList.remove("urgent");
+  updateHullHUD();
+  updateLivesHUD();
+  updateComboHUD();
+  activeNodes = info.nodes.map((n, idx) => ({
+    id: idx + 1,
+    rx: n.rx,
+    ry: n.ry,
+    r: n.r,
+    activated: false,
+    charge: 0,
+    pulsePhase: idx * 1.1,
+  }));
+  activeHazards = (info.hazards || []).map((h) => ({
+    ...h,
+    x: h.rx * gW,
+    y: h.ry * gH,
+  }));
+  activePlatforms = (info.platforms || []).map((p) => ({
+    ...p,
+    x: p.rx * gW,
+    y: p.ry * gH,
+    vx: 0,
+    vy: 0,
+    engaged: false,
+  }));
+  activeBonuses = [
+    { rx: 0.48, ry: 0.44, r: 12, collected: false, phase: 0 },
+    { rx: 0.78, ry: 0.36, r: 12, collected: false, phase: 1.7 },
+  ];
+  if (selectedLevel >= 2) {
+    activeBonuses.push({ rx: 0.66, ry: 0.78, r: 12, collected: false, phase: 3.1, kind: "shard" });
+    // Phase 12: Level 2 collectible micro-gears & hidden cloaked relic
+    activeBonuses.push(
+      { rx: 0.34, ry: 0.64, r: 10, collected: false, phase: 0.8, kind: "microgear" },
+      { rx: 0.56, ry: 0.46, r: 10, collected: false, phase: 2.1, kind: "microgear" },
+      { rx: 0.86, ry: 0.48, r: 10, collected: false, phase: 3.6, kind: "microgear" },
+      { rx: 0.22, ry: 0.44, r: 13, collected: false, phase: 1.2, kind: "hidden" }
+    );
+  }
+  updateNodesHUD();
+}
+
+function updateBossHUD() {
+  bossHealthText.textContent = `${bossState.health} / ${bossState.maxHealth}`;
+  bossHealthFill.style.width = `${(bossState.health / bossState.maxHealth) * 100}%`;
+  bossHealthTrack.setAttribute("aria-valuemax", String(bossState.maxHealth));
+  bossHealthTrack.setAttribute("aria-valuenow", String(bossState.health));
+}
+
+function beginLevelTwoBoss() {
+  if (bossState.active || selectedLevel !== 2) return;
+  bossState.active = true;
+  bossState.x = gW * 0.62;
+  bossState.y = gH * 0.48;
+  bossState.targetX = bossState.x + 52;
+  bossState.targetY = bossState.y;
+  bossHud.hidden = false;
+  updateBossHUD();
+  updateObjectiveHUD("Boss: Strike the exposed Gearwarden core!");
+  activeHazards.push(
+    { type: "orbit", rx: 0.62, ry: 0.48, orbitR: 82, r: 12, speed: 1.65, phase: 0, x: bossState.x, y: bossState.y },
+    { type: "orbit", rx: 0.62, ry: 0.48, orbitR: 82, r: 12, speed: -1.65, phase: Math.PI, x: bossState.x, y: bossState.y }
+  );
+  playSfx("warn");
+}
+
+function beginLevelThreeCore() {
+  if (bossState.active || selectedLevel !== 3) return;
+  bossState.active = true;
+  bossState.x = gW * 0.64;
+  bossState.y = gH * 0.48;
+  bossState.targetX = bossState.x + 52;
+  bossState.targetY = bossState.y;
+  bossHud.querySelector(".boss-label").textContent = "SYNTHESIS CORE";
+  bossHud.hidden = false;
+  updateBossHUD();
+  updateObjectiveHUD("Final mission: strike the core only during its brief gold window!");
+  playSfx("warn");
+}
+
+function triggerLevelComplete() {
+  levelCompleted = true;
+  playSfx("win");
+  const timeBonus = Math.max(0, Math.round(300 - levelElapsed * 6));
+  const hullBonus = hull === MAX_HULL ? 250 : 0;
+  levelScore += timeBonus + hullBonus;
+  hudScore.textContent = String(levelScore);
+  saveBestScore();
+
+  const stars = selectedLevel === 3
+    ? levelElapsed <= 45 ? 3 : levelElapsed <= 75 ? 2 : 1
+    : levelElapsed <= 15 ? 3 : levelElapsed <= 30 ? 2 : 1;
+  overlayStars.textContent = "\u2605".repeat(stars) + "\u2606".repeat(3 - stars);
+  statTime.textContent = formatTime(levelElapsed);
+  statScore.textContent = String(levelScore);
+
+  const bonusNote = hullBonus > 0 ? ` | Perfect Hull +${hullBonus}` : "";
+  const isFinal = selectedLevel >= TOTAL_LEVELS;
+  const bossVictory = selectedLevel === 2 && bossState.defeated;
+  overlayBadge.textContent = isFinal ? "ALL 3 LEVELS COMPLETE" : bossVictory ? "GEARWARDEN DEFEATED" : "MECHANISM SYNCED";
+  overlayTitle.textContent = isFinal
+    ? "Grand Synthesis Achieved!"
+    : bossVictory
+      ? "Boss Challenge Won!"
+      : `Level ${selectedLevel} Complete!`;
+  overlayText.textContent = isFinal
+    ? `Time bonus +${timeBonus}${bonusNote}. You mastered all 3 levels!`
+    : `Time bonus +${timeBonus}${bonusNote}. Next: Level ${selectedLevel + 1} (${LEVELS[selectedLevel].name}).`;
+  nextLevelBtn.textContent = isFinal ? "Back to Menu" : "Next Level \u2192";
+  levelOverlay.hidden = false;
+}
+
+nextLevelBtn.addEventListener("click", () => {
+  if (gameOver) {
+    lives = MAX_LIVES;
+    selectedLevel = 1;
+    levelCards.forEach((c) => c.classList.toggle("selected", Number(c.dataset.level) === selectedLevel));
+    updateLivesHUD();
+    showGameScreen();
+    return;
+  }
+  if (selectedLevel < TOTAL_LEVELS) {
+    selectedLevel += 1;
+    levelCards.forEach((c) => c.classList.toggle("selected", Number(c.dataset.level) === selectedLevel));
+    showGameScreen();
+  } else {
+    showStartScreen();
+  }
+});
+
+replayLevelBtn.addEventListener("click", () => {
+  if (gameOver) {
+    showStartScreen();
+    return;
+  }
+  initLevelPuzzle();
+  resetPlayer();
+  gameCanvas.focus();
+});
+
+function pauseGame() {
+  if (!gameActive || levelCompleted || gameOver || isPaused) return;
+  isPaused = true;
+  clearKeys();
+  pauseOverlay.hidden = false;
+  playSfx("click");
+}
+
+function resumeGame() {
+  if (!isPaused) return;
+  isPaused = false;
+  pauseOverlay.hidden = true;
+  playSfx("click");
+  gameCanvas.focus();
+}
+
+function restartCurrentLevel() {
+  isPaused = false;
+  pauseOverlay.hidden = true;
+  initLevelPuzzle();
+  resetPlayer();
+  playSfx("click");
+  gameCanvas.focus();
+}
+
+if (pauseBtn) pauseBtn.addEventListener("click", () => (isPaused ? resumeGame() : pauseGame()));
+if (resumeBtn) resumeBtn.addEventListener("click", resumeGame);
+if (restartBtn) restartBtn.addEventListener("click", restartCurrentLevel);
+if (pauseMenuBtn) pauseMenuBtn.addEventListener("click", showStartScreen);
+
+function showGameScreen() {
+  const info = LEVELS[selectedLevel - 1];
+  hudLevel.textContent = `${info.id} / ${TOTAL_LEVELS}`;
+  hudRatio.textContent = `${info.ratio.toFixed(1)}\u00d7`;
+  levelBanner.textContent = `Level ${info.id}: ${info.name}`;
+
+  startScreen.classList.remove("active");
+  gameScreen.classList.add("active");
+  gameActive = true;
+  isPaused = false;
+  pauseOverlay.hidden = true;
+
+  resizeGameCanvas();
+  initLevelPuzzle();
+  resetPlayer();
+  updateTraceHUD();
+  ensureAudio();
+  playSfx("click");
+  startMusicLoop();
+  gameCanvas.focus();
+}
+
+function showStartScreen() {
+  gameActive = false;
+  isPaused = false;
+  pauseOverlay.hidden = true;
+  levelOverlay.hidden = true;
+  stopMusicLoop();
+  clearKeys();
+  gameScreen.classList.remove("active");
+  startScreen.classList.add("active");
+}
+
+startBtn.addEventListener("click", () => {
+  lives = MAX_LIVES;
+  updateLivesHUD();
+  showGameScreen();
+});
+backBtn.addEventListener("click", showStartScreen);
+
+howToBtn.addEventListener("click", () => {
+  howToModal.hidden = false;
+});
+
+closeModalBtn.addEventListener("click", () => {
+  howToModal.hidden = true;
+});
+
+howToModal.addEventListener("click", (e) => {
+  if (e.target === howToModal) {
+    howToModal.hidden = true;
+  }
+});
+
+// ============================================
+// Phase 1: Animated Kinetic Background Canvas
+// ============================================
+const bgCanvas = document.getElementById("bgCanvas");
+const bgCtx = bgCanvas.getContext("2d");
+
+let bgW = 0;
+let bgH = 0;
+let bgTime = 0;
+const bgTrail = [];
+const BG_MAX_TRAIL = 220;
+
+const bgParticles = Array.from({ length: 36 }, () => ({
+  x: Math.random(),
+  y: Math.random(),
+  r: 1 + Math.random() * 2,
+  speed: 0.00015 + Math.random() * 0.00025,
+  alpha: 0.15 + Math.random() * 0.35,
+}));
+
+function resizeBgCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  bgW = window.innerWidth;
+  bgH = window.innerHeight;
+  bgCanvas.width = bgW * dpr;
+  bgCanvas.height = bgH * dpr;
+  bgCanvas.style.width = `${bgW}px`;
+  bgCanvas.style.height = `${bgH}px`;
+  bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function drawBlueprintGrid(context, w, h, step = 48, alpha = 0.06) {
+  context.save();
+  context.strokeStyle = `rgba(56, 232, 255, ${alpha})`;
+  context.lineWidth = 1;
+
+  for (let x = 0; x <= w; x += step) {
+    context.beginPath();
+    context.moveTo(x, 0);
+    context.lineTo(x, h);
+    context.stroke();
+  }
+  for (let y = 0; y <= h; y += step) {
+    context.beginPath();
+    context.moveTo(0, y);
+    context.lineTo(w, y);
+    context.stroke();
+  }
+
+  context.strokeStyle = `rgba(56, 232, 255, ${alpha * 1.9})`;
+  const major = step * 4;
+  for (let x = 0; x <= w; x += major) {
+    context.beginPath();
+    context.moveTo(x, 0);
+    context.lineTo(x, h);
+    context.stroke();
+  }
+  for (let y = 0; y <= h; y += major) {
+    context.beginPath();
+    context.moveTo(0, y);
+    context.lineTo(w, y);
+    context.stroke();
+  }
+  context.restore();
+}
+
+function drawGear(context, cx, cy, radius, teeth, angle, color) {
+  context.save();
+  context.translate(cx, cy);
+  context.rotate(angle);
+  context.strokeStyle = color;
+  context.lineWidth = 1.6;
+
+  context.beginPath();
+  for (let i = 0; i < teeth; i++) {
+    const a1 = (i / teeth) * Math.PI * 2;
+    const a2 = a1 + (0.28 / teeth) * Math.PI * 2;
+    const a3 = a1 + (0.5 / teeth) * Math.PI * 2;
+    const a4 = a1 + (0.78 / teeth) * Math.PI * 2;
+    const rOut = radius + 9;
+    const rIn = radius - 3;
+
+    if (i === 0) context.moveTo(Math.cos(a1) * rIn, Math.sin(a1) * rIn);
+    context.lineTo(Math.cos(a2) * rOut, Math.sin(a2) * rOut);
+    context.lineTo(Math.cos(a3) * rOut, Math.sin(a3) * rOut);
+    context.lineTo(Math.cos(a4) * rIn, Math.sin(a4) * rIn);
+  }
+  context.closePath();
+  context.stroke();
+
+  context.beginPath();
+  context.arc(0, 0, radius * 0.55, 0, Math.PI * 2);
+  context.stroke();
+  context.restore();
+}
+
+function drawBgPantograph() {
+  const scale = Math.min(bgW, bgH) / 760;
+  const anchorX = bgW * 0.2;
+  const anchorY = bgH * 0.72;
+  const centerX = bgW * 0.5;
+  const centerY = bgH * 0.5;
+  const pX = centerX + Math.sin(bgTime * 0.9) * 140 * scale;
+  const pY = centerY + Math.sin(bgTime * 1.8) * 85 * scale;
+
+  const dX = anchorX + (pX - anchorX) * 0.5;
+  const dY = anchorY + (pY - anchorY) * 0.5;
+
+  const dx = dX - anchorX;
+  const dy = dY - anchorY;
+  const armLen = Math.hypot(dx, dy) || 1;
+  const nx = -dy / armLen;
+  const ny = dx / armLen;
+  const offset = 52 * scale;
+
+  const jointA = { x: (anchorX + dX) * 0.5 + nx * offset, y: (anchorY + dY) * 0.5 + ny * offset };
+  const jointB = { x: (dX + pX) * 0.5 + nx * offset, y: (dY + pY) * 0.5 + ny * offset };
+
+  bgTrail.push({ x: pX, y: pY });
+  if (bgTrail.length > BG_MAX_TRAIL) bgTrail.shift();
+
+  if (bgTrail.length > 2) {
+    bgCtx.save();
+    for (let i = 1; i < bgTrail.length; i++) {
+      const ratio = i / bgTrail.length;
+      bgCtx.strokeStyle = `rgba(56, 232, 255, ${ratio * 0.42})`;
+      bgCtx.lineWidth = 1 + ratio * 2.2;
+      bgCtx.beginPath();
+      bgCtx.moveTo(bgTrail[i - 1].x, bgTrail[i - 1].y);
+      bgCtx.lineTo(bgTrail[i].x, bgTrail[i].y);
+      bgCtx.stroke();
+    }
+    bgCtx.restore();
+  }
+
+  bgCtx.save();
+  bgCtx.lineCap = "round";
+  const bar = (a, b, color, w) => {
+    bgCtx.strokeStyle = color;
+    bgCtx.lineWidth = w;
+    bgCtx.beginPath();
+    bgCtx.moveTo(a.x, a.y);
+    bgCtx.lineTo(b.x, b.y);
+    bgCtx.stroke();
+  };
+
+  const anchor = { x: anchorX, y: anchorY };
+  const driver = { x: dX, y: dY };
+  const stylus = { x: pX, y: pY };
+
+  bar(anchor, jointA, "rgba(245, 185, 66, 0.35)", 5);
+  bar(jointA, driver, "rgba(245, 185, 66, 0.35)", 5);
+  bar(jointA, jointB, "rgba(56, 232, 255, 0.35)", 4);
+  bar(jointB, stylus, "rgba(56, 232, 255, 0.4)", 4);
+  bar(driver, jointB, "rgba(245, 185, 66, 0.25)", 3);
+
+  const joint = (pt, r, stroke) => {
+    bgCtx.fillStyle = "#0b1f36";
+    bgCtx.strokeStyle = stroke;
+    bgCtx.lineWidth = 2;
+    bgCtx.beginPath();
+    bgCtx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+    bgCtx.fill();
+    bgCtx.stroke();
+  };
+
+  joint(anchor, 8, "#f5b942");
+  joint(jointA, 5.5, "#f5b942");
+  joint(driver, 6, "#38e8ff");
+  joint(jointB, 5.5, "#38e8ff");
+
+  const glow = bgCtx.createRadialGradient(pX, pY, 2, pX, pY, 22);
+  glow.addColorStop(0, "rgba(56, 232, 255, 0.95)");
+  glow.addColorStop(0.5, "rgba(56, 232, 255, 0.25)");
+  glow.addColorStop(1, "rgba(56, 232, 255, 0)");
+  bgCtx.fillStyle = glow;
+  bgCtx.beginPath();
+  bgCtx.arc(pX, pY, 22, 0, Math.PI * 2);
+  bgCtx.fill();
+  joint(stylus, 5, "#38e8ff");
+  bgCtx.restore();
+}
+
+function drawBgParticles() {
+  bgCtx.save();
+  for (const p of bgParticles) {
+    p.y -= p.speed;
+    if (p.y < -0.02) {
+      p.y = 1.02;
+      p.x = Math.random();
+    }
+    bgCtx.fillStyle = `rgba(180, 238, 255, ${p.alpha})`;
+    bgCtx.beginPath();
+    bgCtx.arc(p.x * bgW, p.y * bgH, p.r, 0, Math.PI * 2);
+    bgCtx.fill();
+  }
+  bgCtx.restore();
+}
+
+// ============================================
+// Phase 2: Playable Character & Controls
+// ============================================
+const gameCanvas = document.getElementById("gameCanvas");
+const gCtx = gameCanvas.getContext("2d");
+
+let gW = 800;
+let gH = 500;
+
+const keys = new Set();
+const player = {
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  angle: 0,
+  spin: 0,
+  radius: 16,
+  traceOn: true,
+};
+
+const anchor = { x: 0, y: 0 };
+const stylus = { x: 0, y: 0 };
+const playerTrail = [];
+const sparks = [];
+const pulses = [];
+const MAX_PLAYER_TRAIL = 260;
+
+function clearKeys() {
+  keys.clear();
+}
+
+function updateTraceHUD() {
+  hudTrace.textContent = player.traceOn ? "ON" : "OFF";
+  hudTrace.classList.toggle("off", !player.traceOn);
+}
+
+function resizeGameCanvas() {
+  const rect = gameCanvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  gW = rect.width;
+  gH = rect.height;
+  gameCanvas.width = gW * dpr;
+  gameCanvas.height = gH * dpr;
+  gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  anchor.x = gW * 0.14;
+  anchor.y = gH * 0.8;
+  clampPlayer();
+}
+
+function resetPlayer() {
+  anchor.x = gW * 0.14;
+  anchor.y = gH * 0.8;
+  player.x = gW * 0.42;
+  player.y = gH * 0.56;
+  player.vx = 0;
+  player.vy = 0;
+  playerTrail.length = 0;
+  sparks.length = 0;
+  pulses.length = 0;
+  emitPulse(player.x, player.y, "#38e8ff");
+  updateStylus();
+}
+
+function clampPlayer() {
+  const pad = 28;
+  player.x = Math.max(pad, Math.min(gW - pad, player.x));
+  player.y = Math.max(pad, Math.min(gH - pad, player.y));
+}
+
+function emitPulse(x, y, color) {
+  pulses.push({ x, y, r: 10, maxR: 64, alpha: 0.9, color });
+}
+
+function emitSpark(x, y, vx, vy, color) {
+  sparks.push({
+    x,
+    y,
+    vx: -vx * 0.18 + (Math.random() - 0.5) * 40,
+    vy: -vy * 0.18 + (Math.random() - 0.5) * 40,
+    life: 0.45,
+    maxLife: 0.45,
+    r: 1.5 + Math.random() * 2,
+    color,
+  });
+}
+
+function updateStylus() {
+  const ratio = LEVELS[selectedLevel - 1].ratio;
+  const targetX = anchor.x + (player.x - anchor.x) * ratio;
+  const targetY = anchor.y + (player.y - anchor.y) * ratio;
+
+  stylus.x = Math.max(18, Math.min(gW - 18, targetX));
+  stylus.y = Math.max(18, Math.min(gH - 18, targetY));
+}
+
+// Keyboard Input
+window.addEventListener("keydown", (e) => {
+  const code = e.code;
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code) && gameActive) {
+    e.preventDefault();
+  }
+
+  if (!gameActive) return;
+
+  if (code === "Escape" || (code === "KeyP" && !e.repeat)) {
+    if (levelCompleted || gameOver) {
+      showStartScreen();
+    } else if (isPaused) {
+      resumeGame();
+    } else {
+      pauseGame();
+    }
+    return;
+  }
+
+  if (isPaused) return;
+
+  if (code === "Space" && !e.repeat) {
+    player.traceOn = !player.traceOn;
+    updateTraceHUD();
+    playSfx("trace");
+    emitPulse(stylus.x, stylus.y, player.traceOn ? "#38e8ff" : "#98b2cc");
+    return;
+  }
+
+  if (code === "KeyR" && !e.repeat) {
+    resetPlayer();
+    return;
+  }
+
+  keys.add(code);
+});
+
+window.addEventListener("keyup", (e) => {
+  keys.delete(e.code);
+});
+
+window.addEventListener("blur", clearKeys);
+
+// Optional smooth pointer drag support
+let pointerDown = false;
+let pointerTarget = null;
+
+function setPointerTarget(e) {
+  const rect = gameCanvas.getBoundingClientRect();
+  pointerTarget = {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top,
+  };
+}
+
+gameCanvas.addEventListener("pointerdown", (e) => {
+  if (!gameActive) return;
+  pointerDown = true;
+  gameCanvas.focus();
+  setPointerTarget(e);
+});
+
+window.addEventListener("pointermove", (e) => {
+  if (!pointerDown || !gameActive) return;
+  setPointerTarget(e);
+});
+
+window.addEventListener("pointerup", () => {
+  pointerDown = false;
+  pointerTarget = null;
+});
+
+function updateGame(dt) {
+  const precision = keys.has("ShiftLeft") || keys.has("ShiftRight");
+  const accel = precision ? 900 : 1850;
+  const maxSpeed = precision ? 165 : 370;
+
+  let ax = 0;
+  let ay = 0;
+
+  if (keys.has("ArrowLeft") || keys.has("KeyA")) ax -= 1;
+  if (keys.has("ArrowRight") || keys.has("KeyD")) ax += 1;
+  if (keys.has("ArrowUp") || keys.has("KeyW")) ay -= 1;
+  if (keys.has("ArrowDown") || keys.has("KeyS")) ay += 1;
+
+  // Normalize diagonal input
+  if (ax !== 0 || ay !== 0) {
+    const len = Math.hypot(ax, ay);
+    player.vx += (ax / len) * accel * dt;
+    player.vy += (ay / len) * accel * dt;
+    pointerTarget = null;
+  } else if (pointerDown && pointerTarget) {
+    const dx = pointerTarget.x - player.x;
+    const dy = pointerTarget.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 4) {
+      const pull = Math.min(dist * 12, maxSpeed);
+      player.vx += (dx / dist) * pull * dt * 8;
+      player.vy += (dy / dist) * pull * dt * 8;
+    }
+  }
+
+  // Smooth damping
+  const damping = Math.exp(-8.5 * dt);
+  player.vx *= damping;
+  player.vy *= damping;
+
+  // Speed cap
+  const speed = Math.hypot(player.vx, player.vy);
+  if (speed > maxSpeed) {
+    player.vx = (player.vx / speed) * maxSpeed;
+    player.vy = (player.vy / speed) * maxSpeed;
+  }
+
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
+  clampPlayer();
+
+  // Animate character orientation & spin
+  if (speed > 12) {
+    player.angle = Math.atan2(player.vy, player.vx);
+    if (Math.random() < 0.45) {
+      emitSpark(player.x, player.y, player.vx, player.vy, precision ? "#f5b942" : "#38e8ff");
+    }
+  }
+  player.spin += (1.2 + speed * 0.01) * dt;
+
+  updateStylus();
+
+  // Record stylus trail when trace is ON
+  if (player.traceOn) {
+    const last = playerTrail[playerTrail.length - 1];
+    if (!last || Math.hypot(stylus.x - last.x, stylus.y - last.y) > 2.2) {
+      playerTrail.push({ x: stylus.x, y: stylus.y });
+      if (playerTrail.length > MAX_PLAYER_TRAIL) playerTrail.shift();
+    }
+  }
+
+  // Phase 3, 4 & 5: Advance mechanical clock, timer, hazards & node activation
+  const doneCount = activeNodes.filter((n) => n.activated).length;
+  const speedBoost = 1 + doneCount * 0.22;
+  mechTime += dt * speedBoost;
+  if (outOfOrderCooldown > 0) outOfOrderCooldown -= dt;
+  if (invulnTimer > 0) invulnTimer -= dt;
+  if (shakeTimer > 0) shakeTimer -= dt;
+  if (bossState.hitCooldown > 0) bossState.hitCooldown -= dt;
+  if (bossState.active && !bossState.defeated) {
+    const finalCore = selectedLevel === 3;
+    const cycle = mechTime % (finalCore ? 3.4 : 3.6);
+    bossState.exposed = cycle < (finalCore ? 0.82 : 1.2);
+    bossState.x = gW * (finalCore ? 0.64 : 0.62);
+    bossState.y = gH * 0.48;
+    const targetAngle = mechTime * (finalCore ? 2.45 : 1.65);
+    bossState.targetX = bossState.x + Math.cos(targetAngle) * 52;
+    bossState.targetY = bossState.y + Math.sin(targetAngle) * 52;
+    if (bossState.exposed !== bossState.wasExposed) {
+      bossState.wasExposed = bossState.exposed;
+      updateObjectiveHUD(finalCore
+        ? bossState.exposed
+          ? `CORE EXPOSED — Strike now! ${bossState.health} hits left.`
+          : `CORE SHIELDED — Track its orbit. ${bossState.health} hits left.`
+        : bossState.exposed
+          ? "CORE OPEN — Strike the moving weak point!"
+          : "CORE SEALED — Evade the orbiting saws!");
+    }
+  }
+
+  if (comboTimer > 0) {
+    comboTimer -= dt;
+    if (comboTimer <= 0 && combo > 1) {
+      combo = 1;
+      updateComboHUD();
+    }
+  }
+
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 36 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+
+  // Update moving platforms & apply mechanical drift interaction
+  let onPlatformBoost = false;
+  for (const p of activePlatforms) {
+    const prevX = p.x;
+    const prevY = p.y;
+    const a = mechTime * p.speed + p.phase;
+    p.x = p.rx * gW + Math.sin(a) * (p.rangeX || 0);
+    p.y = p.ry * gH + Math.sin(a) * (p.rangeY || 0);
+    p.vx = dt > 0 ? (p.x - prevX) / dt : 0;
+    p.vy = dt > 0 ? (p.y - prevY) / dt : 0;
+
+    const halfW = p.w / 2;
+    const halfH = p.h / 2;
+    const playerOn = Math.abs(player.x - p.x) <= halfW + player.radius * 0.5 && Math.abs(player.y - p.y) <= halfH + player.radius * 0.5;
+    const stylusOn = Math.abs(stylus.x - p.x) <= halfW + 8 && Math.abs(stylus.y - p.y) <= halfH + 8;
+    p.engaged = playerOn || stylusOn;
+    if (playerOn) {
+      player.x += p.vx * dt * 0.55;
+      player.y += p.vy * dt * 0.55;
+      clampPlayer();
+    }
+    if (p.engaged) onPlatformBoost = true;
+  }
+
+  // Update orbiting & patrolling enemy hazards & check collisions
+  for (const h of activeHazards) {
+    const angle = mechTime * h.speed + h.phase;
+    if (h.type === "beam") {
+      h.x = h.rx * gW;
+      h.y = h.ry * gH;
+      h.angle = angle;
+      const halfLength = h.length / 2;
+      h.x1 = h.x - Math.cos(angle) * halfLength;
+      h.y1 = h.y - Math.sin(angle) * halfLength;
+      h.x2 = h.x + Math.cos(angle) * halfLength;
+      h.y2 = h.y + Math.sin(angle) * halfLength;
+    } else if (h.type === "patrol") {
+      h.x = h.rx * gW + Math.sin(angle) * (h.rangeX || 120);
+      h.y = h.ry * gH + Math.cos(angle) * (h.rangeY || 0);
+    } else {
+      h.x = h.rx * gW + Math.cos(angle) * h.orbitR;
+      h.y = h.ry * gH + Math.sin(angle) * h.orbitR;
+    }
+
+    if (!levelCompleted && !gameOver && invulnTimer <= 0) {
+      let hitPlayer;
+      let hitStylus;
+      if (h.type === "beam") {
+        const dx = h.x2 - h.x1;
+        const dy = h.y2 - h.y1;
+        const lengthSquared = dx * dx + dy * dy;
+        const distanceToBeam = (point) => {
+          const t = Math.max(0, Math.min(1, ((point.x - h.x1) * dx + (point.y - h.y1) * dy) / lengthSquared));
+          return Math.hypot(point.x - (h.x1 + t * dx), point.y - (h.y1 + t * dy));
+        };
+        hitPlayer = distanceToBeam(player) <= player.radius + h.width / 2;
+        hitStylus = distanceToBeam(stylus) <= 8 + h.width / 2;
+      } else {
+        hitPlayer = Math.hypot(player.x - h.x, player.y - h.y) <= player.radius + h.r - 3;
+        hitStylus = Math.hypot(stylus.x - h.x, stylus.y - h.y) <= 8 + h.r - 2;
+      }
+      if (hitPlayer || hitStylus) {
+        hull = Math.max(0, hull - 1);
+        levelScore = Math.max(0, levelScore - 50);
+        combo = 1;
+        comboTimer = 0;
+        invulnTimer = 1.25;
+        shakeTimer = 0.28;
+        updateHullHUD();
+        updateComboHUD();
+        hudScore.textContent = String(levelScore);
+        const hx = hitPlayer ? player.x : stylus.x;
+        const hy = hitPlayer ? player.y : stylus.y;
+        spawnFloatingText(hx, hy - 14, "-50", "#ff526c");
+        playSfx("hit");
+        emitPulse(hx, hy, "#ff526c");
+        arenaWrapper.classList.remove("damage-active");
+        void arenaWrapper.offsetWidth;
+        arenaWrapper.classList.add("damage-active");
+        for (let k = 0; k < 12; k++) {
+          const ang = (k / 12) * Math.PI * 2;
+          emitSpark(hx, hy, -Math.cos(ang) * 280, -Math.sin(ang) * 280, "#ff526c");
+        }
+        updateHullHUD();
+        if (hull <= 0) {
+          lives = Math.max(0, lives - 1);
+          updateLivesHUD();
+          if (lives === 0) {
+            triggerGameOver("OUT OF LIVES", "Your hull failed for the last time. Restart the run to try again.");
+          } else {
+            hull = MAX_HULL;
+            updateHullHUD();
+            resetPlayer();
+            invulnTimer = 2.2;
+            spawnFloatingText(hx, hy - 26, `LIFE LOST - ${lives} LEFT`, "#f5b942");
+            emitPulse(hx, hy, "#ff526c");
+            for (let k = 0; k < 12; k++) {
+              const ang = (k / 12) * Math.PI * 2;
+              emitSpark(hx, hy, -Math.cos(ang) * 280, -Math.sin(ang) * 280, "#ff526c");
+            }
+            updateObjectiveHUD(`RESPAWNED — ${lives} ${lives === 1 ? "life" : "lives"} remaining`);
+          }
+        }
+      }
+    }
+  }
+
+  if (!levelCompleted && !gameOver && bossState.active && !bossState.defeated && bossState.exposed &&
+      bossState.hitCooldown <= 0 &&
+      Math.hypot(stylus.x - bossState.targetX, stylus.y - bossState.targetY) <= 17) {
+    bossState.health = Math.max(0, bossState.health - 1);
+    bossState.hitCooldown = 0.65;
+    levelScore += 200;
+    hudScore.textContent = String(levelScore);
+    updateBossHUD();
+    spawnFloatingText(bossState.targetX, bossState.targetY - 20, `CORE HIT! ${bossState.health} LEFT`, "#f5b942");
+    playSfx("node");
+    emitPulse(bossState.targetX, bossState.targetY, "#f5b942");
+    if (bossState.health === 0) {
+      bossState.defeated = true;
+      triggerLevelComplete();
+    } else {
+      updateObjectiveHUD(`CORE HIT — ${bossState.health} strikes remaining!`);
+    }
+  }
+
+  // Collect golden bonus reward shards, Level 2 micro-gears & hidden relic
+  if (!levelCompleted && !gameOver) {
+    for (const b of activeBonuses) {
+      if (b.collected) continue;
+      const bx = b.rx * gW;
+      const by = b.ry * gH;
+      const hitStylus = Math.hypot(stylus.x - bx, stylus.y - by) <= b.r + 12;
+      const hitPlayer = Math.hypot(player.x - bx, player.y - by) <= b.r + player.radius;
+      if (hitStylus || hitPlayer) {
+        b.collected = true;
+        if (b.kind === "hidden") {
+          levelScore += 300;
+          timeRemaining += 5;
+          hudTime.textContent = formatTime(timeRemaining);
+          spawnFloatingText(bx, by - 14, "+300 HIDDEN! +5s", "#c6f9ff");
+          playSfx("win");
+          emitPulse(bx, by, "#c6f9ff");
+        } else if (b.kind === "microgear") {
+          levelScore += 100;
+          spawnFloatingText(bx, by - 12, "+100 GEAR", "#38e8ff");
+          playSfx("bonus");
+          emitPulse(bx, by, "#38e8ff");
+          const gearsLeft = activeBonuses.some((x) => x.kind === "microgear" && !x.collected);
+          if (!gearsLeft) {
+            levelScore += 400;
+            if (hull < MAX_HULL) {
+              hull += 1;
+              updateHullHUD();
+            }
+            spawnFloatingText(bx, by - 32, "+400 SPECIAL REWARD!", "#f5b942");
+          }
+        } else {
+          levelScore += 150;
+          spawnFloatingText(bx, by - 12, "+150 BONUS", "#f5b942");
+          playSfx("bonus");
+          emitPulse(bx, by, "#f5b942");
+        }
+        hudScore.textContent = String(levelScore);
+        for (let k = 0; k < 10; k++) {
+          const ang = (k / 10) * Math.PI * 2;
+          emitSpark(bx, by, -Math.cos(ang) * 220, -Math.sin(ang) * 220, "#f5b942");
+        }
+      }
+    }
+  }
+
+  if (!levelCompleted && !gameOver && activeNodes.length > 0) {
+    levelElapsed += dt;
+    timeRemaining = Math.max(0, timeRemaining - dt);
+    hudTime.textContent = formatTime(timeRemaining);
+    const isUrgent = timeRemaining <= 15;
+    hudTime.classList.toggle("urgent", isUrgent);
+    const wholeSec = Math.ceil(timeRemaining);
+    if (wholeSec <= 5 && wholeSec > 0 && wholeSec !== lastWarnSec) {
+      lastWarnSec = wholeSec;
+      playSfx("warn");
+    }
+    if (timeRemaining <= 0) {
+      triggerGameOver("TIME EXPIRED", "The mechanism clock ran out! Retry for a faster calibration.");
+      return;
+    }
+
+    const nextTarget = getNextTargetNode();
+    let newlyActivated = false;
+    for (const node of activeNodes) {
+      if (node.activated) continue;
+      const nx = node.rx * gW;
+      const ny = node.ry * gH;
+      const dist = Math.hypot(stylus.x - nx, stylus.y - ny);
+      if (dist <= node.r + 12) {
+        // Levels 1 and 3 require the relay nodes in sequence.
+        if ((selectedLevel === 1 || selectedLevel === 3) && nextTarget && node.id !== nextTarget.id) {
+          if (outOfOrderCooldown <= 0) {
+            outOfOrderCooldown = 0.7;
+            playSfx("warn");
+            emitPulse(nx, ny, "#ff6b6b");
+            updateObjectiveHUD(`Lock Node ${nextTarget.id} first!`);
+          }
+          continue;
+        }
+        if (selectedLevel === 3 && !player.traceOn) {
+          if (outOfOrderCooldown <= 0) {
+            outOfOrderCooldown = 0.7;
+            updateObjectiveHUD("Trace is OFF — enable it to charge the relay!");
+          }
+          continue;
+        }
+        // Levels 2 and 3 require holding the stylus on each relay to charge it.
+        if (selectedLevel >= 2) {
+          const chargeRate = onPlatformBoost ? 0.35 : 0.65;
+          node.charge = Math.min(1, node.charge + dt / chargeRate);
+          if (node.charge < 1) continue;
+        }
+        node.activated = true;
+        const earned = 100 * combo;
+        levelScore += earned;
+        spawnFloatingText(nx, ny - 16, combo > 1 ? `+${earned} x${combo}!` : `+${earned}`, "#38e8ff");
+        playSfx("node");
+        combo = Math.min(5, combo + 1);
+        comboTimer = 6.0;
+        updateComboHUD();
+        newlyActivated = true;
+        emitPulse(nx, ny, "#f5b942");
+        for (let k = 0; k < 10; k++) {
+          const ang = (k / 10) * Math.PI * 2;
+          emitSpark(nx, ny, -Math.cos(ang) * 260, -Math.sin(ang) * 260, "#f5b942");
+        }
+      } else if (selectedLevel >= 2 && node.charge > 0) {
+        node.charge = Math.max(0, node.charge - dt * 0.6);
+      }
+    }
+    if (newlyActivated) {
+      updateNodesHUD();
+      if (activeNodes.every((n) => n.activated)) {
+        if (selectedLevel === 2) {
+          beginLevelTwoBoss();
+        } else if (selectedLevel === 3) {
+          beginLevelThreeCore();
+        } else {
+          triggerLevelComplete();
+        }
+      }
+    }
+  }
+
+  // Update sparks
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i];
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.life -= dt;
+    if (s.life <= 0) sparks.splice(i, 1);
+  }
+
+  // Update pulses
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const p = pulses[i];
+    p.r += (p.maxR - p.r) * 7 * dt;
+    p.alpha -= 1.8 * dt;
+    if (p.alpha <= 0) pulses.splice(i, 1);
+  }
+}
+
+function drawArenaMechanisms() {
+  const info = LEVELS[selectedLevel - 1];
+
+  // Mechanical meshing gears
+  for (const gear of info.gears) {
+    drawGear(
+      gCtx,
+      gear.rx * gW,
+      gear.ry * gH,
+      gear.r,
+      gear.teeth,
+      mechTime * gear.speed,
+      gear.color
+    );
+  }
+
+  // Rotating harmonic rings & arms
+  for (const rotor of info.rotors) {
+    const cx = rotor.rx * gW;
+    const cy = rotor.ry * gH;
+    const angle = mechTime * rotor.speed;
+
+    gCtx.save();
+    gCtx.translate(cx, cy);
+    gCtx.rotate(angle);
+    gCtx.strokeStyle = rotor.color;
+    gCtx.lineWidth = 2;
+    gCtx.setLineDash([14, 10]);
+    gCtx.beginPath();
+    gCtx.arc(0, 0, rotor.r, 0, Math.PI * 2);
+    gCtx.stroke();
+    gCtx.setLineDash([]);
+
+    // Rotating pointer vane
+    gCtx.beginPath();
+    gCtx.moveTo(-rotor.r, 0);
+    gCtx.lineTo(rotor.r, 0);
+    gCtx.strokeStyle = rotor.color;
+    gCtx.lineWidth = 1.2;
+    gCtx.stroke();
+
+    // Small counterweight nodes
+    gCtx.fillStyle = rotor.color;
+    gCtx.beginPath();
+    gCtx.arc(rotor.r, 0, 4, 0, Math.PI * 2);
+    gCtx.arc(-rotor.r, 0, 4, 0, Math.PI * 2);
+    gCtx.fill();
+    gCtx.restore();
+  }
+
+  // Moving mechanical shuttle platforms (Level 2+)
+  for (const p of activePlatforms) {
+    gCtx.save();
+    // Guide rail line
+    const cx = p.rx * gW;
+    const cy = p.ry * gH;
+    gCtx.strokeStyle = "rgba(245, 185, 66, 0.2)";
+    gCtx.lineWidth = 2;
+    gCtx.setLineDash([6, 6]);
+    gCtx.beginPath();
+    gCtx.moveTo(cx - (p.rangeX || 0), cy - (p.rangeY || 0));
+    gCtx.lineTo(cx + (p.rangeX || 0), cy + (p.rangeY || 0));
+    gCtx.stroke();
+    gCtx.setLineDash([]);
+
+    // Platform body
+    gCtx.translate(p.x, p.y);
+    gCtx.fillStyle = p.engaged ? "rgba(56, 232, 255, 0.28)" : "rgba(18, 44, 74, 0.85)";
+    gCtx.strokeStyle = p.engaged ? "#38e8ff" : "#f5b942";
+    gCtx.lineWidth = 2;
+    gCtx.beginPath();
+    gCtx.rect(-p.w / 2, -p.h / 2, p.w, p.h);
+    gCtx.fill();
+    gCtx.stroke();
+
+    // End rivets
+    gCtx.fillStyle = p.engaged ? "#ffffff" : "#f5b942";
+    gCtx.beginPath();
+    gCtx.arc(-p.w / 2 + 8, 0, 2.5, 0, Math.PI * 2);
+    gCtx.arc(p.w / 2 - 8, 0, 2.5, 0, Math.PI * 2);
+    gCtx.fill();
+    gCtx.restore();
+  }
+
+  // Interactive puzzle nodes (targets for the amplified stylus)
+  for (const node of activeNodes) {
+    const nx = node.rx * gW;
+    const ny = node.ry * gH;
+    const pulse = Math.sin(mechTime * 3.2 + node.pulsePhase) * 3;
+    const active = node.activated;
+
+    gCtx.save();
+    const glow = gCtx.createRadialGradient(nx, ny, 2, nx, ny, node.r + 14);
+    glow.addColorStop(0, active ? "rgba(245, 185, 66, 0.55)" : "rgba(56, 232, 255, 0.35)");
+    glow.addColorStop(1, "rgba(56, 232, 255, 0)");
+    gCtx.fillStyle = glow;
+    gCtx.beginPath();
+    gCtx.arc(nx, ny, node.r + 14, 0, Math.PI * 2);
+    gCtx.fill();
+
+    // Rotating outer lock ring
+    gCtx.save();
+    gCtx.translate(nx, ny);
+    gCtx.rotate(active ? mechTime * 1.2 : -mechTime * 0.9);
+    gCtx.strokeStyle = active ? "#f5b942" : "#38e8ff";
+    gCtx.lineWidth = 2;
+    gCtx.setLineDash([7, 5]);
+    gCtx.beginPath();
+    gCtx.arc(0, 0, node.r + (active ? 0 : pulse), 0, Math.PI * 2);
+    gCtx.stroke();
+    gCtx.restore();
+
+    // Level 2 charge progress arc
+    if (!active && node.charge > 0) {
+      gCtx.strokeStyle = "#f5b942";
+      gCtx.lineWidth = 4;
+      gCtx.beginPath();
+      gCtx.arc(nx, ny, node.r + 6, -Math.PI / 2, -Math.PI / 2 + node.charge * Math.PI * 2);
+      gCtx.stroke();
+    }
+
+    // Inner core
+    gCtx.fillStyle = active ? "rgba(245, 185, 66, 0.9)" : "rgba(8, 24, 42, 0.85)";
+    gCtx.strokeStyle = active ? "#ffffff" : "#38e8ff";
+    gCtx.lineWidth = 2;
+    gCtx.beginPath();
+    gCtx.arc(nx, ny, node.r * 0.58, 0, Math.PI * 2);
+    gCtx.fill();
+    gCtx.stroke();
+
+    // Node number label
+    gCtx.fillStyle = active ? "#07111f" : "#edf6ff";
+    gCtx.font = "700 12px Segoe UI, sans-serif";
+    gCtx.textAlign = "center";
+    gCtx.textBaseline = "middle";
+    gCtx.fillText(active ? "\u2713" : String(node.id), nx, ny + 0.5);
+    gCtx.restore();
+  }
+  // Rotating laser rails (Level 3)
+  for (const h of activeHazards) {
+    if (h.type !== "beam") continue;
+    gCtx.save();
+    gCtx.lineCap = "round";
+    gCtx.strokeStyle = "rgba(255, 82, 108, 0.2)";
+    gCtx.lineWidth = h.width + 12;
+    gCtx.beginPath();
+    gCtx.moveTo(h.x1, h.y1);
+    gCtx.lineTo(h.x2, h.y2);
+    gCtx.stroke();
+    gCtx.strokeStyle = "#ff526c";
+    gCtx.lineWidth = h.width;
+    gCtx.beginPath();
+    gCtx.moveTo(h.x1, h.y1);
+    gCtx.lineTo(h.x2, h.y2);
+    gCtx.stroke();
+    for (const [x, y] of [[h.x1, h.y1], [h.x2, h.y2]]) {
+      gCtx.fillStyle = "#fff1f4";
+      gCtx.beginPath();
+      gCtx.arc(x, y, h.width * 0.7, 0, Math.PI * 2);
+      gCtx.fill();
+    }
+    gCtx.restore();
+  }
+
+  // Interactive enemy obstacles (orbiting saw drones)
+  for (const h of activeHazards) {
+    if (h.type === "beam") continue;
+    gCtx.save();
+    gCtx.translate(h.x, h.y);
+    gCtx.rotate(mechTime * 4.5 * Math.sign(h.speed || 1));
+
+    const hGlow = gCtx.createRadialGradient(0, 0, 2, 0, 0, h.r + 12);
+    hGlow.addColorStop(0, "rgba(255, 82, 108, 0.72)");
+    hGlow.addColorStop(1, "rgba(255, 82, 108, 0)");
+    gCtx.fillStyle = hGlow;
+    gCtx.beginPath();
+    gCtx.arc(0, 0, h.r + 12, 0, Math.PI * 2);
+    gCtx.fill();
+
+    // Saw blades
+    gCtx.strokeStyle = "#ff526c";
+    gCtx.fillStyle = "#2b0b15";
+    gCtx.lineWidth = 2;
+    gCtx.beginPath();
+    const spikes = 8;
+    for (let i = 0; i < spikes * 2; i++) {
+      const a = (i / (spikes * 2)) * Math.PI * 2;
+      const rad = i % 2 === 0 ? h.r + 4 : h.r * 0.62;
+      if (i === 0) gCtx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      else gCtx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    gCtx.closePath();
+    gCtx.fill();
+    gCtx.stroke();
+
+    // Core
+    gCtx.fillStyle = "#ffd1d9";
+    gCtx.beginPath();
+    gCtx.arc(0, 0, 3.5, 0, Math.PI * 2);
+    gCtx.fill();
+    gCtx.restore();
+  }
+
+  if (bossState.active && !bossState.defeated) {
+    const pulse = 0.5 + Math.sin(mechTime * 5) * 0.18;
+    gCtx.save();
+    gCtx.translate(bossState.x, bossState.y);
+    gCtx.rotate(-mechTime * 0.72);
+    gCtx.strokeStyle = bossState.exposed
+      ? `rgba(245, 185, 66, ${pulse + 0.25})`
+      : "rgba(255, 82, 108, 0.72)";
+    gCtx.lineWidth = 5;
+    gCtx.setLineDash([12, 8]);
+    gCtx.beginPath();
+    gCtx.arc(0, 0, 68, 0, Math.PI * 2);
+    gCtx.stroke();
+    gCtx.setLineDash([]);
+
+    gCtx.strokeStyle = "rgba(255, 82, 108, 0.68)";
+    gCtx.lineWidth = 7;
+    gCtx.beginPath();
+    gCtx.moveTo(-62, 0);
+    gCtx.lineTo(62, 0);
+    gCtx.stroke();
+    gCtx.restore();
+
+    drawGear(gCtx, bossState.x, bossState.y, 31, 12, mechTime * 1.1, "rgba(255, 82, 108, 0.92)");
+    gCtx.save();
+    const coreColor = bossState.exposed ? "#f5b942" : "#ff526c";
+    const coreGlow = gCtx.createRadialGradient(bossState.targetX, bossState.targetY, 2, bossState.targetX, bossState.targetY, 22);
+    coreGlow.addColorStop(0, bossState.exposed ? "rgba(255, 245, 214, 0.95)" : "rgba(255, 82, 108, 0.42)");
+    coreGlow.addColorStop(1, "rgba(255, 82, 108, 0)");
+    gCtx.fillStyle = coreGlow;
+    gCtx.beginPath();
+    gCtx.arc(bossState.targetX, bossState.targetY, 22, 0, Math.PI * 2);
+    gCtx.fill();
+    gCtx.fillStyle = coreColor;
+    gCtx.strokeStyle = "#fff5d6";
+    gCtx.lineWidth = 2;
+    gCtx.beginPath();
+    gCtx.arc(bossState.targetX, bossState.targetY, 8, 0, Math.PI * 2);
+    gCtx.fill();
+    gCtx.stroke();
+    gCtx.restore();
+  }
+
+  // Golden Bonus Reward Shards, Micro-Gears & Hidden Relic
+  for (const b of activeBonuses) {
+    if (b.collected) continue;
+    const bx = b.rx * gW;
+    const by = b.ry * gH + Math.sin(mechTime * 3.5 + b.phase) * 4;
+    gCtx.save();
+
+    if (b.kind === "hidden") {
+      const near = Math.min(Math.hypot(player.x - bx, player.y - by), Math.hypot(stylus.x - bx, stylus.y - by));
+      gCtx.globalAlpha = near < 85 ? 0.95 : 0.16;
+      gCtx.translate(bx, by);
+      gCtx.rotate(-mechTime * 1.8);
+      gCtx.strokeStyle = "#c6f9ff";
+      gCtx.fillStyle = "rgba(56, 232, 255, 0.28)";
+      gCtx.lineWidth = 2;
+      gCtx.beginPath();
+      gCtx.arc(0, 0, b.r, 0, Math.PI * 2);
+      gCtx.fill();
+      gCtx.stroke();
+      gCtx.restore();
+      continue;
+    }
+
+    if (b.kind === "microgear") {
+      drawGear(gCtx, bx, by, b.r, 8, mechTime * 2.4 + b.phase, "#38e8ff");
+      gCtx.restore();
+      continue;
+    }
+
+    gCtx.translate(bx, by);
+    gCtx.rotate(mechTime * 2.2 + b.phase);
+
+    const bGlow = gCtx.createRadialGradient(0, 0, 2, 0, 0, b.r + 12);
+    bGlow.addColorStop(0, "rgba(245, 185, 66, 0.7)");
+    bGlow.addColorStop(1, "rgba(245, 185, 66, 0)");
+    gCtx.fillStyle = bGlow;
+    gCtx.beginPath();
+    gCtx.arc(0, 0, b.r + 12, 0, Math.PI * 2);
+    gCtx.fill();
+
+    gCtx.fillStyle = "#f5b942";
+    gCtx.strokeStyle = "#fff5d6";
+    gCtx.lineWidth = 1.6;
+    gCtx.beginPath();
+    gCtx.moveTo(0, -b.r);
+    gCtx.lineTo(b.r * 0.75, 0);
+    gCtx.lineTo(0, b.r);
+    gCtx.lineTo(-b.r * 0.75, 0);
+    gCtx.closePath();
+    gCtx.fill();
+    gCtx.stroke();
+    gCtx.restore();
+  }
+
+  // Floating Score Popups
+  for (const ft of floatingTexts) {
+    const a = Math.max(0, ft.life / ft.maxLife);
+    gCtx.save();
+    gCtx.globalAlpha = a;
+    gCtx.fillStyle = ft.color;
+    gCtx.font = "800 14px Segoe UI, sans-serif";
+    gCtx.textAlign = "center";
+    gCtx.fillText(ft.text, ft.x, ft.y);
+    gCtx.restore();
+  }
+}
+
+function drawGame() {
+  gCtx.save();
+  if (shakeTimer > 0) {
+    const mag = shakeTimer * 18;
+    gCtx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+  }
+  gCtx.clearRect(-20, -20, gW + 40, gH + 40);
+  drawBlueprintGrid(gCtx, gW, gH, 40, 0.07);
+  drawArenaMechanisms();
+
+  // Subtle anchor radius ring
+  gCtx.save();
+  gCtx.strokeStyle = "rgba(245, 185, 66, 0.14)";
+  gCtx.setLineDash([6, 6]);
+  gCtx.lineWidth = 1.2;
+  gCtx.beginPath();
+  gCtx.arc(anchor.x, anchor.y, Math.hypot(player.x - anchor.x, player.y - anchor.y), 0, Math.PI * 2);
+  gCtx.stroke();
+  gCtx.restore();
+
+  // Stylus trail
+  if (playerTrail.length > 1) {
+    gCtx.save();
+    gCtx.lineCap = "round";
+    for (let i = 1; i < playerTrail.length; i++) {
+      const ratio = i / playerTrail.length;
+      gCtx.strokeStyle = `rgba(56, 232, 255, ${ratio * 0.78})`;
+      gCtx.lineWidth = 1.5 + ratio * 3;
+      gCtx.beginPath();
+      gCtx.moveTo(playerTrail[i - 1].x, playerTrail[i - 1].y);
+      gCtx.lineTo(playerTrail[i].x, playerTrail[i].y);
+      gCtx.stroke();
+    }
+    gCtx.restore();
+  }
+
+  // Sparks
+  for (const s of sparks) {
+    const a = Math.max(0, s.life / s.maxLife);
+    gCtx.fillStyle = s.color;
+    gCtx.globalAlpha = a * 0.8;
+    gCtx.beginPath();
+    gCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    gCtx.fill();
+  }
+  gCtx.globalAlpha = 1;
+
+  // Pantograph linkage arms
+  const dx = player.x - anchor.x;
+  const dy = player.y - anchor.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const offset = Math.min(54, len * 0.22);
+
+  const jointA = { x: (anchor.x + player.x) * 0.5 + nx * offset, y: (anchor.y + player.y) * 0.5 + ny * offset };
+  const jointB = { x: (player.x + stylus.x) * 0.5 + nx * offset, y: (player.y + stylus.y) * 0.5 + ny * offset };
+
+  const drawBar = (a, b, color, w) => {
+    gCtx.strokeStyle = color;
+    gCtx.lineWidth = w;
+    gCtx.lineCap = "round";
+    gCtx.beginPath();
+    gCtx.moveTo(a.x, a.y);
+    gCtx.lineTo(b.x, b.y);
+    gCtx.stroke();
+  };
+
+  drawBar(anchor, jointA, "rgba(245, 185, 66, 0.72)", 6);
+  drawBar(jointA, player, "rgba(245, 185, 66, 0.72)", 6);
+  drawBar(jointA, jointB, "rgba(56, 232, 255, 0.65)", 5);
+  drawBar(jointB, stylus, "rgba(56, 232, 255, 0.75)", 5);
+  drawBar(player, jointB, "rgba(245, 185, 66, 0.45)", 3.5);
+
+  // Anchor Pivot Base
+  gCtx.save();
+  gCtx.fillStyle = "#0b1f36";
+  gCtx.strokeStyle = "#f5b942";
+  gCtx.lineWidth = 3;
+  gCtx.beginPath();
+  gCtx.arc(anchor.x, anchor.y, 11, 0, Math.PI * 2);
+  gCtx.fill();
+  gCtx.stroke();
+  gCtx.fillStyle = "#f5b942";
+  gCtx.beginPath();
+  gCtx.arc(anchor.x, anchor.y, 4, 0, Math.PI * 2);
+  gCtx.fill();
+  gCtx.restore();
+
+  // Elbow joints
+  for (const j of [jointA, jointB]) {
+    gCtx.fillStyle = "#0b1f36";
+    gCtx.strokeStyle = j === jointA ? "#f5b942" : "#38e8ff";
+    gCtx.lineWidth = 2.2;
+    gCtx.beginPath();
+    gCtx.arc(j.x, j.y, 6, 0, Math.PI * 2);
+    gCtx.fill();
+    gCtx.stroke();
+  }
+
+  // Pulses
+  for (const p of pulses) {
+    gCtx.save();
+    gCtx.strokeStyle = p.color;
+    gCtx.globalAlpha = Math.max(0, p.alpha);
+    gCtx.lineWidth = 2;
+    gCtx.beginPath();
+    gCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    gCtx.stroke();
+    gCtx.restore();
+  }
+
+  // Main Player Character (Kinetic Driver Core)
+  const precision = keys.has("ShiftLeft") || keys.has("ShiftRight");
+  const coreColor = precision ? "#f5b942" : "#38e8ff";
+
+  gCtx.save();
+  if (invulnTimer > 0 && Math.floor(invulnTimer * 12) % 2 === 0) {
+    gCtx.globalAlpha = 0.4;
+  }
+  gCtx.translate(player.x, player.y);
+
+  // Outer glow
+  const pGlow = gCtx.createRadialGradient(0, 0, 4, 0, 0, 32);
+  pGlow.addColorStop(0, precision ? "rgba(245, 185, 66, 0.48)" : "rgba(56, 232, 255, 0.48)");
+  pGlow.addColorStop(1, "rgba(56, 232, 255, 0)");
+  gCtx.fillStyle = pGlow;
+  gCtx.beginPath();
+  gCtx.arc(0, 0, 32, 0, Math.PI * 2);
+  gCtx.fill();
+
+  // Rotating ring segments
+  gCtx.save();
+  gCtx.rotate(player.spin);
+  gCtx.strokeStyle = coreColor;
+  gCtx.lineWidth = 2.4;
+  gCtx.beginPath();
+  gCtx.arc(0, 0, player.radius + 4, 0.2, Math.PI * 0.85);
+  gCtx.stroke();
+  gCtx.beginPath();
+  gCtx.arc(0, 0, player.radius + 4, Math.PI + 0.2, Math.PI * 1.85);
+  gCtx.stroke();
+  gCtx.restore();
+
+  // Chassis body
+  gCtx.fillStyle = "#081728";
+  gCtx.strokeStyle = coreColor;
+  gCtx.lineWidth = 2.5;
+  gCtx.beginPath();
+  gCtx.arc(0, 0, player.radius, 0, Math.PI * 2);
+  gCtx.fill();
+  gCtx.stroke();
+
+  // Direction indicator chevron
+  gCtx.rotate(player.angle);
+  gCtx.fillStyle = "#ffffff";
+  gCtx.beginPath();
+  gCtx.moveTo(9, 0);
+  gCtx.lineTo(-4, -5);
+  gCtx.lineTo(-2, 0);
+  gCtx.lineTo(-4, 5);
+  gCtx.closePath();
+  gCtx.fill();
+  gCtx.restore();
+
+  // Amplified Stylus Tip
+  gCtx.save();
+  const sGlow = gCtx.createRadialGradient(stylus.x, stylus.y, 2, stylus.x, stylus.y, 24);
+  sGlow.addColorStop(0, player.traceOn ? "rgba(56, 232, 255, 0.95)" : "rgba(152, 178, 204, 0.5)");
+  sGlow.addColorStop(1, "rgba(56, 232, 255, 0)");
+  gCtx.fillStyle = sGlow;
+  gCtx.beginPath();
+  gCtx.arc(stylus.x, stylus.y, 24, 0, Math.PI * 2);
+  gCtx.fill();
+
+  gCtx.fillStyle = player.traceOn ? "#ffffff" : "#98b2cc";
+  gCtx.strokeStyle = player.traceOn ? "#38e8ff" : "#5e768f";
+  gCtx.lineWidth = 2;
+  gCtx.beginPath();
+  gCtx.arc(stylus.x, stylus.y, 6, 0, Math.PI * 2);
+  gCtx.fill();
+  gCtx.stroke();
+  gCtx.restore();
+  gCtx.restore();
+}
+
+// ============================================
+// Main Loop
+// ============================================
+window.addEventListener("resize", () => {
+  resizeBgCanvas();
+  if (gameActive) resizeGameCanvas();
+});
+
+resizeBgCanvas();
+
+let lastTime = performance.now();
+
+function animate(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  // Background animation
+  bgCtx.clearRect(0, 0, bgW, bgH);
+  drawBlueprintGrid(bgCtx, bgW, bgH, 48, 0.06);
+  drawGear(bgCtx, bgW * 0.14, bgH * 0.22, 62, 16, bgTime * 0.18, "rgba(56, 232, 255, 0.14)");
+  drawGear(bgCtx, bgW * 0.87, bgH * 0.78, 86, 20, -bgTime * 0.13, "rgba(245, 185, 66, 0.14)");
+  drawGear(bgCtx, bgW * 0.84, bgH * 0.2, 42, 12, bgTime * 0.26, "rgba(56, 232, 255, 0.1)");
+  drawBgParticles();
+  if (!gameActive) {
+    drawBgPantograph();
+  }
+  bgTime += 0.014;
+
+  // Active Phase 2-8 game update & draw
+  if (gameActive) {
+    if (!isPaused) {
+      updateGame(dt);
+    }
+    drawGame();
+  }
+
+  requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);

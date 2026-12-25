@@ -18,7 +18,7 @@
   <!-- START SCREEN (Phase 1) -->
   <main id="startScreen" class="screen active">
     <div class="hero-card">
-      <div class="badge">PHASE 15 &bull; 3-LEVEL 2D MECHANISM</div>
+      <div class="badge">PHASE 16 &bull; 3-LEVEL 2D MECHANISM</div>
 
       <h1 class="game-title">
         <span class="title-top">KINETIC</span>
@@ -46,7 +46,7 @@
         <button class="level-card" data-level="3" type="button">
           <span class="level-num">03</span>
           <span class="level-name">Grand Synthesis</span>
-          <span class="level-meta">Phase 15 Finale</span>
+          <span class="level-meta">Phase 16 Finale</span>
         </button>
       </section>
 
@@ -99,6 +99,10 @@
         <span class="hud-label">HULL</span>
         <span id="hudHull" class="hud-value">&#9829;&#9829;&#9829;</span>
       </div>
+      <div class="hud-center">
+        <span class="hud-label">LIVES</span>
+        <span id="hudLives" class="hud-value">3</span>
+      </div>
       <div class="hud-right">
         <span class="hud-label">TRACE</span>
         <span id="hudTrace" class="hud-status">ON</span>
@@ -109,6 +113,7 @@
 
     <div class="arena-wrapper">
       <canvas id="gameCanvas" tabindex="0" aria-label="Kinetic Pantograph Game Canvas"></canvas>
+      <div class="damage-flash" aria-hidden="true"></div>
       <div class="arena-badge" id="levelBanner">Level 1: Calibration</div>
       <div class="objective-pill" id="objectiveText">Objective: Lock Node 1</div>
       <div id="bossHud" class="boss-hud" hidden>
@@ -172,7 +177,8 @@
         <li><strong>3 Precision Levels:</strong> Progress from <em>Calibration</em> (1) to the <em>Harmonic Ratio</em>
           boss challenge (2) and <em>Grand Synthesis</em> (3).</li>
         <li><strong>Level 2 Boss:</strong> Charge every node, dodge the Gearwarden's orbiting saws, and strike its moving core only while it is exposed.</li>
-        <li><strong>Phase 15 Finale:</strong> Trace five relays in order, then synchronize three numbered gears by holding the stylus over each one while its gold tooth aligns. Dodge the rotating gears, sweeping arms, laser rails, and saws before striking the synthesis core during its brief gold opening.</li>
+        <li><strong>Phase 16 Survival:</strong> Keep your hull intact and avoid the hazards. Each hull breach costs one life; you respawn while lives remain, but the run ends when they are gone.</li>
+        <li><strong>Finale:</strong> Trace five relays in order, then synchronize three numbered gears by holding the stylus over each one while its gold tooth aligns. Dodge the rotating gears, sweeping arms, laser rails, and saws before striking the synthesis core during its brief gold opening.</li>
       </ul>
       <p class="modal-note">Move with WASD or the arrow keys (or drag on the arena). Hold Shift for precision movement.</p>
       <button id="closeModalBtn" class="btn-primary" type="button">Got It</button>
