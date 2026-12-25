@@ -99,6 +99,14 @@ const LEVELS = [
 ];
 
 const PROGRESS_STORAGE_KEY = "kinetic_pantograph_progress";
+const SETTINGS_STORAGE_KEY = "kinetic_pantograph_settings";
+const DEFAULT_SETTINGS = {
+  masterSound: true,
+  sfxVolume: 0.75,
+  musicVolume: 0.4,
+  graphicsQuality: "high",
+  backgroundAnimations: true,
+};
 
 function loadPlayerProgress() {
   try {
@@ -121,7 +129,32 @@ function loadPlayerProgress() {
   }
 }
 
+function loadGameSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || "null");
+    if (!saved || typeof saved !== "object") {
+      return { ...DEFAULT_SETTINGS };
+    }
+
+    const volumeOrDefault = (value, fallback) =>
+      Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback;
+    return {
+      masterSound: typeof saved.masterSound === "boolean" ? saved.masterSound : DEFAULT_SETTINGS.masterSound,
+      sfxVolume: volumeOrDefault(saved.sfxVolume, DEFAULT_SETTINGS.sfxVolume),
+      musicVolume: volumeOrDefault(saved.musicVolume, DEFAULT_SETTINGS.musicVolume),
+      graphicsQuality: saved.graphicsQuality === "low" ? "low" : "high",
+      backgroundAnimations: typeof saved.backgroundAnimations === "boolean"
+        ? saved.backgroundAnimations
+        : DEFAULT_SETTINGS.backgroundAnimations,
+    };
+  } catch (error) {
+    console.warn("Unable to load saved game settings.", error);
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
 const playerProgress = loadPlayerProgress();
+const gameSettings = loadGameSettings();
 let selectedLevel = 1;
 let gameActive = false;
 let isPaused = false;
@@ -169,6 +202,19 @@ const backBtn = document.getElementById("backBtn");
 const howToBtn = document.getElementById("howToBtn");
 const closeModalBtn = document.getElementById("closeModalBtn");
 const howToModal = document.getElementById("howToModal");
+const settingsMenuBtn = document.getElementById("settingsMenuBtn");
+const pauseSettingsBtn = document.getElementById("pauseSettingsBtn");
+const settingsModal = document.getElementById("settingsModal");
+const settingsCloseBtn = document.getElementById("settingsCloseBtn");
+const settingsDoneBtn = document.getElementById("settingsDoneBtn");
+const resetSettingsBtn = document.getElementById("resetSettingsBtn");
+const masterSoundToggle = document.getElementById("masterSoundToggle");
+const sfxVolumeInput = document.getElementById("sfxVolumeInput");
+const sfxVolumeValue = document.getElementById("sfxVolumeValue");
+const musicVolumeInput = document.getElementById("musicVolumeInput");
+const musicVolumeValue = document.getElementById("musicVolumeValue");
+const graphicsQualitySelect = document.getElementById("graphicsQualitySelect");
+const backgroundAnimationsToggle = document.getElementById("backgroundAnimationsToggle");
 const hudLevel = document.getElementById("hudLevel");
 const hudRatio = document.getElementById("hudRatio");
 const hudNodes = document.getElementById("hudNodes");
@@ -252,9 +298,70 @@ function recordLevelCompletion() {
 // Phase 7: Web Audio SFX & Background Music
 // ============================================
 let audioCtx = null;
-let audioEnabled = true;
+let masterGainNode = null;
+let audioEnabled = gameSettings.masterSound;
 let musicInterval = null;
 let musicStep = 0;
+let settingsReturnFocus = null;
+
+function saveGameSettings() {
+  try {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(gameSettings));
+  } catch (error) {
+    console.warn("Unable to save game settings.", error);
+  }
+}
+
+function updateSettingsUI() {
+  masterSoundToggle.checked = audioEnabled;
+  sfxVolumeInput.value = String(gameSettings.sfxVolume);
+  sfxVolumeValue.value = `${Math.round(gameSettings.sfxVolume * 100)}%`;
+  musicVolumeInput.value = String(gameSettings.musicVolume);
+  musicVolumeValue.value = `${Math.round(gameSettings.musicVolume * 100)}%`;
+  graphicsQualitySelect.value = gameSettings.graphicsQuality;
+  backgroundAnimationsToggle.checked = gameSettings.backgroundAnimations;
+  audioToggleBtn.textContent = audioEnabled ? "\uD83D\uDD0A Audio" : "\uD83D\uDD07 Muted";
+  audioToggleBtn.title = audioEnabled ? "Mute all game audio" : "Enable game audio";
+  audioToggleBtn.setAttribute("aria-pressed", String(audioEnabled));
+}
+
+function applyMasterSound(enabled) {
+  audioEnabled = enabled;
+  gameSettings.masterSound = enabled;
+  if (enabled) {
+    const ctx = ensureAudio();
+    if (ctx && masterGainNode) {
+      masterGainNode.gain.setTargetAtTime(1, ctx.currentTime, 0.015);
+    }
+    if (gameActive) startMusicLoop();
+  } else {
+    if (audioCtx && masterGainNode) {
+      masterGainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.015);
+    }
+    stopMusicLoop();
+  }
+}
+
+function setMasterSound(enabled) {
+  applyMasterSound(enabled);
+  updateSettingsUI();
+  saveGameSettings();
+}
+
+function openSettings(trigger) {
+  settingsReturnFocus = trigger;
+  updateSettingsUI();
+  settingsModal.hidden = false;
+  masterSoundToggle.focus();
+}
+
+function closeSettings() {
+  settingsModal.hidden = true;
+  if (settingsReturnFocus) {
+    settingsReturnFocus.focus();
+    settingsReturnFocus = null;
+  }
+}
 
 function ensureAudio() {
   if (!audioEnabled) return null;
@@ -263,13 +370,20 @@ function ensureAudio() {
     if (!AudioContextClass) return null;
     audioCtx = new AudioContextClass();
   }
+  if (!masterGainNode) {
+    masterGainNode = audioCtx.createGain();
+    masterGainNode.gain.value = 1;
+    masterGainNode.connect(audioCtx.destination);
+  }
   if (audioCtx.state === "suspended") {
     audioCtx.resume().catch(() => { });
   }
   return audioCtx;
 }
 
-function playTone(freq, duration, type = "sine", volume = 0.08, slideTo = null) {
+function playTone(freq, duration, type = "sine", volume = 0.08, slideTo = null, bus = "sfx") {
+  const scaledVolume = volume * (bus === "music" ? gameSettings.musicVolume : gameSettings.sfxVolume);
+  if (scaledVolume <= 0) return;
   const ctx = ensureAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
@@ -280,10 +394,10 @@ function playTone(freq, duration, type = "sine", volume = 0.08, slideTo = null) 
   if (slideTo !== null) {
     osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + duration);
   }
-  gain.gain.setValueAtTime(volume, now);
+  gain.gain.setValueAtTime(scaledVolume, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(masterGainNode || ctx.destination);
   osc.start(now);
   osc.stop(now + duration);
 }
@@ -331,9 +445,9 @@ function startMusicLoop() {
   musicInterval = setInterval(() => {
     if (!audioEnabled || !gameActive || isPaused || levelCompleted || gameOver) return;
     const freq = MUSIC_NOTES[musicStep % MUSIC_NOTES.length];
-    playTone(freq, 0.32, "sine", 0.022);
+    playTone(freq, 0.32, "sine", 0.022, null, "music");
     if (musicStep % 2 === 0) {
-      playTone(freq * 0.5, 0.45, "triangle", 0.018);
+      playTone(freq * 0.5, 0.45, "triangle", 0.018, null, "music");
     }
     musicStep += 1;
   }, 420);
@@ -348,17 +462,51 @@ function stopMusicLoop() {
 
 if (audioToggleBtn) {
   audioToggleBtn.addEventListener("click", () => {
-    audioEnabled = !audioEnabled;
-    audioToggleBtn.textContent = audioEnabled ? "\uD83D\uDD0A Audio" : "\uD83D\uDD07 Muted";
+    setMasterSound(!audioEnabled);
     if (audioEnabled) {
-      ensureAudio();
       playSfx("click");
-      if (gameActive) startMusicLoop();
-    } else {
-      stopMusicLoop();
     }
   });
 }
+
+settingsMenuBtn.addEventListener("click", () => openSettings(settingsMenuBtn));
+pauseSettingsBtn.addEventListener("click", () => openSettings(pauseSettingsBtn));
+settingsCloseBtn.addEventListener("click", closeSettings);
+settingsDoneBtn.addEventListener("click", closeSettings);
+settingsModal.addEventListener("click", (event) => {
+  if (event.target === settingsModal) closeSettings();
+});
+
+masterSoundToggle.addEventListener("change", () => setMasterSound(masterSoundToggle.checked));
+sfxVolumeInput.addEventListener("input", () => {
+  gameSettings.sfxVolume = Number(sfxVolumeInput.value);
+  updateSettingsUI();
+});
+sfxVolumeInput.addEventListener("change", saveGameSettings);
+musicVolumeInput.addEventListener("input", () => {
+  gameSettings.musicVolume = Number(musicVolumeInput.value);
+  updateSettingsUI();
+});
+musicVolumeInput.addEventListener("change", saveGameSettings);
+graphicsQualitySelect.addEventListener("change", () => {
+  gameSettings.graphicsQuality = graphicsQualitySelect.value;
+  resizeBgCanvas();
+  if (gameActive) resizeGameCanvas();
+  saveGameSettings();
+});
+backgroundAnimationsToggle.addEventListener("change", () => {
+  gameSettings.backgroundAnimations = backgroundAnimationsToggle.checked;
+  saveGameSettings();
+});
+resetSettingsBtn.addEventListener("click", () => {
+  Object.assign(gameSettings, DEFAULT_SETTINGS);
+  applyMasterSound(gameSettings.masterSound);
+  updateSettingsUI();
+  resizeBgCanvas();
+  if (gameActive) resizeGameCanvas();
+  saveGameSettings();
+});
+updateSettingsUI();
 
 // Level Selection (Strictly 1 to 3)
 renderLevelCards();
@@ -734,7 +882,7 @@ const bgParticles = Array.from({ length: 36 }, () => ({
 }));
 
 function resizeBgCanvas() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = getCanvasPixelRatio();
   bgW = window.innerWidth;
   bgH = window.innerHeight;
   bgCanvas.width = bgW * dpr;
@@ -742,6 +890,12 @@ function resizeBgCanvas() {
   bgCanvas.style.width = `${bgW}px`;
   bgCanvas.style.height = `${bgH}px`;
   bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function getCanvasPixelRatio() {
+  return gameSettings.graphicsQuality === "low"
+    ? 1
+    : Math.min(window.devicePixelRatio || 1, 2);
 }
 
 function drawBlueprintGrid(context, w, h, step = 48, alpha = 0.06) {
@@ -952,7 +1106,7 @@ function updateTraceHUD() {
 function resizeGameCanvas() {
   const rect = gameCanvas.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = getCanvasPixelRatio();
   gW = rect.width;
   gH = rect.height;
   gameCanvas.width = gW * dpr;
@@ -1013,6 +1167,14 @@ function updateStylus() {
 // Keyboard Input
 window.addEventListener("keydown", (e) => {
   const code = e.code;
+  if (!settingsModal.hidden) {
+    if (code === "Escape") {
+      e.preventDefault();
+      closeSettings();
+    }
+    return;
+  }
+
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code) && gameActive) {
     e.preventDefault();
   }
@@ -1980,14 +2142,14 @@ function animate(now) {
   // Background animation
   bgCtx.clearRect(0, 0, bgW, bgH);
   drawBlueprintGrid(bgCtx, bgW, bgH, 48, 0.06);
-  drawGear(bgCtx, bgW * 0.14, bgH * 0.22, 62, 16, bgTime * 0.18, "rgba(56, 232, 255, 0.14)");
-  drawGear(bgCtx, bgW * 0.87, bgH * 0.78, 86, 20, -bgTime * 0.13, "rgba(245, 185, 66, 0.14)");
-  drawGear(bgCtx, bgW * 0.84, bgH * 0.2, 42, 12, bgTime * 0.26, "rgba(56, 232, 255, 0.1)");
-  drawBgParticles();
-  if (!gameActive) {
-    drawBgPantograph();
+  if (gameSettings.backgroundAnimations) {
+    drawGear(bgCtx, bgW * 0.14, bgH * 0.22, 62, 16, bgTime * 0.18, "rgba(56, 232, 255, 0.14)");
+    drawGear(bgCtx, bgW * 0.87, bgH * 0.78, 86, 20, -bgTime * 0.13, "rgba(245, 185, 66, 0.14)");
+    drawGear(bgCtx, bgW * 0.84, bgH * 0.2, 42, 12, bgTime * 0.26, "rgba(56, 232, 255, 0.1)");
+    if (gameSettings.graphicsQuality === "high") drawBgParticles();
+    if (!gameActive) drawBgPantograph();
+    bgTime += 0.014;
   }
-  bgTime += 0.014;
 
   // Active Phase 2-8 game update & draw
   if (gameActive) {

@@ -18,7 +18,7 @@
   <!-- START SCREEN (Phase 1) -->
   <main id="startScreen" class="screen active">
     <div class="hero-card">
-      <div class="badge">PHASE 17 &bull; 3-LEVEL 2D MECHANISM</div>
+      <div class="badge">PHASE 18 &bull; 3-LEVEL 2D MECHANISM</div>
 
       <h1 class="game-title">
         <span class="title-top">KINETIC</span>
@@ -57,6 +57,9 @@
         </button>
         <button id="howToBtn" class="btn-secondary" type="button">
           How to Play
+        </button>
+        <button id="settingsMenuBtn" class="btn-secondary" type="button">
+          Settings
         </button>
       </div>
 
@@ -133,6 +136,7 @@
           <div class="actions">
             <button id="resumeBtn" class="btn-primary" type="button">&#9654; Resume</button>
             <button id="restartBtn" class="btn-secondary" type="button">&#8635; Restart</button>
+            <button id="pauseSettingsBtn" class="btn-secondary" type="button">Settings</button>
             <button id="pauseMenuBtn" class="btn-secondary" type="button">Menu</button>
           </div>
         </div>
@@ -167,6 +171,69 @@
     </footer>
   </section>
 
+  <!-- Phase 18 Settings -->
+  <div id="settingsModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsHeading" hidden>
+    <div class="modal-box settings-box">
+      <header class="settings-header">
+        <div>
+          <span class="settings-eyebrow">GAME OPTIONS</span>
+          <h2 id="settingsHeading">Settings</h2>
+        </div>
+        <button id="settingsCloseBtn" class="settings-close" type="button" aria-label="Close settings">&times;</button>
+      </header>
+
+      <div class="settings-content">
+        <section class="settings-section" aria-labelledby="soundSettingsHeading">
+          <h3 id="soundSettingsHeading">Sound</h3>
+          <label class="setting-toggle" for="masterSoundToggle">
+            <span class="setting-copy">
+              <strong>Master sound</strong>
+              <small>Enable or mute all game audio</small>
+            </span>
+            <input id="masterSoundToggle" type="checkbox" />
+          </label>
+
+          <div class="setting-field">
+            <label for="sfxVolumeInput"><span>Sound effects</span><output id="sfxVolumeValue" for="sfxVolumeInput">75%</output></label>
+            <input id="sfxVolumeInput" type="range" min="0" max="1" step="0.05" value="0.75" />
+          </div>
+
+          <div class="setting-field">
+            <label for="musicVolumeInput"><span>Background music</span><output id="musicVolumeValue" for="musicVolumeInput">40%</output></label>
+            <input id="musicVolumeInput" type="range" min="0" max="1" step="0.05" value="0.4" />
+          </div>
+        </section>
+
+        <section class="settings-section" aria-labelledby="graphicsSettingsHeading">
+          <h3 id="graphicsSettingsHeading">Graphics</h3>
+          <label class="setting-select" for="graphicsQualitySelect">
+            <span class="setting-copy">
+              <strong>Graphics quality</strong>
+              <small>Lower quality can improve performance</small>
+            </span>
+            <select id="graphicsQualitySelect">
+              <option value="high">High</option>
+              <option value="low">Low</option>
+            </select>
+          </label>
+
+          <label class="setting-toggle" for="backgroundAnimationsToggle">
+            <span class="setting-copy">
+              <strong>Background animations</strong>
+              <small>Toggle decorative background motion</small>
+            </span>
+            <input id="backgroundAnimationsToggle" type="checkbox" />
+          </label>
+        </section>
+      </div>
+
+      <footer class="settings-footer">
+        <button id="resetSettingsBtn" class="btn-secondary" type="button">Restore Defaults</button>
+        <button id="settingsDoneBtn" class="btn-primary" type="button">Done</button>
+      </footer>
+    </div>
+  </div>
+
   <!-- How to Play Modal -->
   <div id="howToModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="howToHeading" hidden>
     <div class="modal-box">
@@ -179,6 +246,7 @@
         <li><strong>Level 2 Boss:</strong> Charge every node, dodge the Gearwarden's orbiting saws, and strike its moving core only while it is exposed.</li>
         <li><strong>Phase 16 Survival:</strong> Keep your hull intact and avoid the hazards. Each hull breach costs one life; you respawn while lives remain, but the run ends when they are gone.</li>
         <li><strong>Phase 17 Progression:</strong> Complete a level to unlock the next one. Your unlocked and completed levels are saved locally on this device.</li>
+        <li><strong>Phase 18 Settings:</strong> Adjust master sound, sound-effects and music volume, graphics quality, and decorative background animations from the Settings menu.</li>
         <li><strong>Finale:</strong> Trace five relays in order, then synchronize three numbered gears by holding the stylus over each one while its gold tooth aligns. Dodge the rotating gears, sweeping arms, laser rails, and saws before striking the synthesis core during its brief gold opening.</li>
       </ul>
       <p class="modal-note">Move with WASD or the arrow keys (or drag on the arena). Hold Shift for precision movement.</p>
