@@ -98,6 +98,30 @@ const LEVELS = [
   },
 ];
 
+const PROGRESS_STORAGE_KEY = "kinetic_pantograph_progress";
+
+function loadPlayerProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROGRESS_STORAGE_KEY) || "null");
+    if (!saved || typeof saved !== "object") {
+      return { unlockedLevel: 1, completedLevels: [] };
+    }
+
+    const completedLevels = Array.isArray(saved.completedLevels)
+      ? [...new Set(saved.completedLevels.filter((level) =>
+        Number.isInteger(level) && level >= 1 && level <= TOTAL_LEVELS))]
+      : [];
+    const unlockedLevel = Number.isInteger(saved.unlockedLevel)
+      ? Math.max(1, Math.min(TOTAL_LEVELS, saved.unlockedLevel))
+      : 1;
+    return { unlockedLevel, completedLevels };
+  } catch (error) {
+    console.warn("Unable to load saved player progress.", error);
+    return { unlockedLevel: 1, completedLevels: [] };
+  }
+}
+
+const playerProgress = loadPlayerProgress();
 let selectedLevel = 1;
 let gameActive = false;
 let isPaused = false;
@@ -178,6 +202,51 @@ const statScore = document.getElementById("statScore");
 const statBest = document.getElementById("statBest");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
 const replayLevelBtn = document.getElementById("replayLevelBtn");
+
+const LEVEL_CARD_META = {
+  1: "Unlocked",
+  2: "Level 2 Boss Challenge",
+  3: "Phase 16 Finale",
+};
+
+function savePlayerProgress() {
+  try {
+    localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(playerProgress));
+  } catch (error) {
+    console.warn("Unable to save player progress.", error);
+  }
+}
+
+function renderLevelCards() {
+  levelCards.forEach((card) => {
+    const levelNum = Number(card.dataset.level);
+    const unlocked = levelNum <= playerProgress.unlockedLevel;
+    const completed = playerProgress.completedLevels.includes(levelNum);
+    const status = !unlocked
+      ? `Complete Level ${levelNum - 1} to unlock`
+      : completed
+        ? "Completed - Replay available"
+        : LEVEL_CARD_META[levelNum];
+
+    card.disabled = !unlocked;
+    card.classList.toggle("locked", !unlocked);
+    card.classList.toggle("completed", completed);
+    card.classList.toggle("selected", levelNum === selectedLevel);
+    card.querySelector(".level-meta").textContent = status;
+    card.setAttribute("aria-label", `Level ${levelNum}: ${card.querySelector(".level-name").textContent}. ${status}`);
+  });
+}
+
+function recordLevelCompletion() {
+  playerProgress.completedLevels = [...new Set([...playerProgress.completedLevels, selectedLevel])]
+    .sort((a, b) => a - b);
+  playerProgress.unlockedLevel = Math.max(
+    playerProgress.unlockedLevel,
+    Math.min(TOTAL_LEVELS, selectedLevel + 1)
+  );
+  savePlayerProgress();
+  renderLevelCards();
+}
 
 // ============================================
 // Phase 7: Web Audio SFX & Background Music
@@ -292,13 +361,13 @@ if (audioToggleBtn) {
 }
 
 // Level Selection (Strictly 1 to 3)
+renderLevelCards();
 levelCards.forEach((card) => {
   card.addEventListener("click", () => {
     const levelNum = Number(card.dataset.level);
-    if (levelNum < 1 || levelNum > TOTAL_LEVELS) return;
+    if (levelNum < 1 || levelNum > playerProgress.unlockedLevel) return;
     selectedLevel = levelNum;
-    levelCards.forEach((c) => c.classList.remove("selected"));
-    card.classList.add("selected");
+    renderLevelCards();
   });
 });
 
@@ -497,6 +566,7 @@ function beginLevelThreeCore() {
 
 function triggerLevelComplete() {
   levelCompleted = true;
+  recordLevelCompletion();
   playSfx("win");
   const timeBonus = Math.max(0, Math.round(300 - levelElapsed * 6));
   const hullBonus = hull === MAX_HULL ? 250 : 0;
@@ -586,6 +656,10 @@ if (restartBtn) restartBtn.addEventListener("click", restartCurrentLevel);
 if (pauseMenuBtn) pauseMenuBtn.addEventListener("click", showStartScreen);
 
 function showGameScreen() {
+  if (selectedLevel > playerProgress.unlockedLevel) {
+    selectedLevel = playerProgress.unlockedLevel;
+  }
+  renderLevelCards();
   const info = LEVELS[selectedLevel - 1];
   hudLevel.textContent = `${info.id} / ${TOTAL_LEVELS}`;
   hudRatio.textContent = `${info.ratio.toFixed(1)}\u00d7`;
