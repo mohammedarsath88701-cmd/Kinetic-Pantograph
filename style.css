@@ -163,7 +163,7 @@ body {
   margin-bottom: 11px;
 }
 
-.campaign-progress-heading > div {
+.campaign-progress-heading>div {
   display: grid;
   gap: 4px;
 }
@@ -1245,6 +1245,7 @@ body {
 }
 
 @keyframes victoryEmblem {
+
   0%,
   100% {
     transform: scale(1);
@@ -1276,6 +1277,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .touch-stick-handle,
   .hud-progress-fill {
     transition: none;
@@ -1788,5 +1790,83 @@ body {
     gap: 3px 8px;
     padding: 4px 6px;
     font-size: 0.64rem;
+  }
+}
+
+/* ============================================
+   Phase 28: Professional UI & Visual Polish
+   ============================================ */
+.hud-value,
+.hud-status,
+.overlay-stats strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.btn-hud:focus-visible,
+.level-card:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.hud-bar,
+.arena-wrapper,
+.hero-card,
+.overlay-card,
+.modal-box {
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.btn-hud:active,
+.btn-secondary:active,
+.level-card:active {
+  transform: scale(0.97);
+}
+
+.level-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.level-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 35%, rgba(56, 232, 255, 0.12) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform 0.55s ease;
+  pointer-events: none;
+}
+
+.level-card:hover::after {
+  transform: translateX(120%);
+}
+
+.arena-wrapper {
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.arena-wrapper:focus-within {
+  border-color: rgba(56, 232, 255, 0.62);
+  box-shadow:
+    0 22px 60px rgba(0, 0, 0, 0.58),
+    0 0 28px rgba(56, 232, 255, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.level-overlay {
+  animation: fadeBackdrop 0.24s ease-out both;
+}
+
+@keyframes fadeBackdrop {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
   }
 }
