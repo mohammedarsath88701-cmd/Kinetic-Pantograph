@@ -1,5 +1,5 @@
 // ============================================
-// KINETIC PANTOGRAPH - Phase 21: Themed Visual Effects
+// KINETIC PANTOGRAPH - Phase 22: Character & Mechanism Motion
 // Animated Background, Start Screen, Main
 // Character, Pantograph Kinematics, Controls,
 // Mechanical Gears, Rotating Objects & Puzzles
@@ -1051,6 +1051,8 @@ function drawGear(context, cx, cy, radius, teeth, angle, color) {
   context.rotate(angle);
   context.strokeStyle = color;
   context.lineWidth = 1.6;
+  context.shadowColor = color;
+  context.shadowBlur = gameSettings.graphicsQuality === "high" ? 7 : 0;
 
   context.beginPath();
   for (let i = 0; i < teeth; i++) {
@@ -1068,10 +1070,35 @@ function drawGear(context, cx, cy, radius, teeth, angle, color) {
   }
   context.closePath();
   context.stroke();
+  context.shadowBlur = 0;
 
   context.beginPath();
   context.arc(0, 0, radius * 0.55, 0, Math.PI * 2);
   context.stroke();
+
+  context.lineWidth = Math.max(1, radius * 0.035);
+  context.globalAlpha = 0.82;
+  for (let i = 0; i < 4; i++) {
+    const spokeAngle = i * Math.PI / 2;
+    context.beginPath();
+    context.moveTo(Math.cos(spokeAngle) * radius * 0.18, Math.sin(spokeAngle) * radius * 0.18);
+    context.lineTo(Math.cos(spokeAngle) * radius * 0.48, Math.sin(spokeAngle) * radius * 0.48);
+    context.stroke();
+  }
+  context.globalAlpha = 1;
+  context.fillStyle = "#0b1f36";
+  context.beginPath();
+  context.arc(0, 0, radius * 0.17, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = color;
+  context.lineWidth = Math.max(1, radius * 0.04);
+  context.beginPath();
+  context.arc(0, 0, radius * 0.17, 0, Math.PI * 2);
+  context.stroke();
+  context.fillStyle = "#edf6ff";
+  context.beginPath();
+  context.arc(0, 0, Math.max(1.5, radius * 0.045), 0, Math.PI * 2);
+  context.fill();
   context.restore();
 }
 
@@ -1195,6 +1222,8 @@ const player = {
   vy: 0,
   angle: 0,
   spin: 0,
+  thrust: 0,
+  animationPhase: 0,
   radius: 16,
   traceOn: true,
 };
@@ -1244,6 +1273,10 @@ function resetPlayer() {
   player.y = gH * 0.56;
   player.vx = 0;
   player.vy = 0;
+  player.angle = 0;
+  player.spin = 0;
+  player.thrust = 0;
+  player.animationPhase = 0;
   playerTrail.length = 0;
   sparks.length = 0;
   pulses.length = 0;
@@ -1270,6 +1303,8 @@ function emitSpark(x, y, vx, vy, color) {
     life: 0.45,
     maxLife: 0.45,
     r: 1.5 + Math.random() * 2,
+    gravity: 18 + Math.random() * 28,
+    phase: Math.random() * Math.PI * 2,
     color,
   });
 }
@@ -1412,12 +1447,19 @@ function updateGame(dt) {
 
   // Animate character orientation & spin
   if (speed > 12) {
-    player.angle = Math.atan2(player.vy, player.vx);
+    const targetAngle = Math.atan2(player.vy, player.vx);
+    const angleDelta = Math.atan2(
+      Math.sin(targetAngle - player.angle),
+      Math.cos(targetAngle - player.angle)
+    );
+    player.angle += angleDelta * (1 - Math.exp(-16 * dt));
     if (Math.random() < 0.45) {
       emitSpark(player.x, player.y, player.vx, player.vy, precision ? "#f5b942" : "#38e8ff");
     }
   }
-  player.spin += (1.2 + speed * 0.01) * dt;
+  player.thrust = Math.min(1, speed / maxSpeed);
+  player.spin = (player.spin + (1.2 + speed * 0.01) * dt) % (Math.PI * 2);
+  player.animationPhase += dt * (3.2 + Math.min(speed, maxSpeed) * 0.008);
 
   updateStylus();
 
@@ -1728,6 +1770,9 @@ function updateGame(dt) {
   // Update sparks
   for (let i = sparks.length - 1; i >= 0; i--) {
     const s = sparks[i];
+    const drag = Math.exp(-1.6 * dt);
+    s.vx *= drag;
+    s.vy = s.vy * drag + s.gravity * dt;
     s.x += s.vx * dt;
     s.y += s.vy * dt;
     s.life -= dt;
@@ -1771,10 +1816,15 @@ function drawArenaMechanisms() {
     gCtx.strokeStyle = rotor.color;
     gCtx.lineWidth = 2;
     gCtx.setLineDash([14, 10]);
+    gCtx.lineDashOffset = -mechTime * rotor.speed * 9;
+    gCtx.shadowColor = rotor.color;
+    gCtx.shadowBlur = gameSettings.graphicsQuality === "high" ? 9 : 0;
     gCtx.beginPath();
     gCtx.arc(0, 0, rotor.r, 0, Math.PI * 2);
     gCtx.stroke();
     gCtx.setLineDash([]);
+    gCtx.lineDashOffset = 0;
+    gCtx.shadowBlur = 0;
 
     // Rotating pointer vane
     gCtx.beginPath();
@@ -1802,21 +1852,34 @@ function drawArenaMechanisms() {
     gCtx.strokeStyle = "rgba(245, 185, 66, 0.2)";
     gCtx.lineWidth = 2;
     gCtx.setLineDash([6, 6]);
+    gCtx.lineDashOffset = -mechTime * p.speed * 10;
     gCtx.beginPath();
     gCtx.moveTo(cx - (p.rangeX || 0), cy - (p.rangeY || 0));
     gCtx.lineTo(cx + (p.rangeX || 0), cy + (p.rangeY || 0));
     gCtx.stroke();
     gCtx.setLineDash([]);
+    gCtx.lineDashOffset = 0;
 
     // Platform body
     gCtx.translate(p.x, p.y);
-    gCtx.fillStyle = p.engaged ? "rgba(56, 232, 255, 0.28)" : "rgba(18, 44, 74, 0.85)";
+    const platformGradient = gCtx.createLinearGradient(0, -p.h / 2, 0, p.h / 2);
+    platformGradient.addColorStop(0, p.engaged ? "rgba(145, 250, 255, 0.52)" : "rgba(56, 88, 125, 0.82)");
+    platformGradient.addColorStop(1, p.engaged ? "rgba(56, 232, 255, 0.18)" : "rgba(10, 25, 45, 0.94)");
+    gCtx.fillStyle = platformGradient;
     gCtx.strokeStyle = p.engaged ? "#38e8ff" : "#f5b942";
     gCtx.lineWidth = 2;
+    gCtx.shadowColor = p.engaged ? "#38e8ff" : "#f5b942";
+    gCtx.shadowBlur = gameSettings.graphicsQuality === "high" ? (p.engaged ? 15 : 7) : 0;
     gCtx.beginPath();
     gCtx.rect(-p.w / 2, -p.h / 2, p.w, p.h);
     gCtx.fill();
     gCtx.stroke();
+    gCtx.shadowBlur = 0;
+
+    const scanPhase = ((mechTime * p.speed * 0.55 + p.phase / (Math.PI * 2)) % 1 + 1) % 1;
+    const scanX = -p.w / 2 + 5 + scanPhase * (p.w - 10);
+    gCtx.fillStyle = p.engaged ? "rgba(255, 255, 255, 0.95)" : "rgba(245, 185, 66, 0.85)";
+    gCtx.fillRect(scanX, -p.h / 2 + 3, 2, p.h - 6);
 
     // End rivets
     gCtx.fillStyle = p.engaged ? "#ffffff" : "#f5b942";
@@ -2176,6 +2239,11 @@ function drawGame() {
     gCtx.moveTo(s.x, s.y);
     gCtx.lineTo(s.x - s.vx * 0.025, s.y - s.vy * 0.025);
     gCtx.stroke();
+    gCtx.globalAlpha = a * (0.65 + Math.sin(mechTime * 18 + s.phase) * 0.2);
+    gCtx.fillStyle = "#fff8e4";
+    gCtx.beginPath();
+    gCtx.arc(s.x, s.y, Math.max(0.8, s.r * 0.55), 0, Math.PI * 2);
+    gCtx.fill();
   }
   gCtx.restore();
 
@@ -2250,6 +2318,12 @@ function drawGame() {
     gCtx.beginPath();
     gCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
     gCtx.stroke();
+    gCtx.globalAlpha *= 0.48;
+    gCtx.setLineDash([3, 7]);
+    gCtx.lineWidth = 1.2;
+    gCtx.beginPath();
+    gCtx.arc(p.x, p.y, p.r * 0.72, 0, Math.PI * 2);
+    gCtx.stroke();
     gCtx.restore();
   }
 
@@ -2261,10 +2335,24 @@ function drawGame() {
   if (invulnTimer > 0 && Math.floor(invulnTimer * 12) % 2 === 0) {
     gCtx.globalAlpha = 0.4;
   }
-  gCtx.translate(player.x, player.y);
+  const idleBob = backgroundMotionEnabled() ? Math.sin(player.animationPhase) * 0.9 : 0;
+  const thrust = player.thrust;
+  gCtx.translate(player.x, player.y + idleBob);
+  gCtx.rotate(player.angle);
+  gCtx.scale(1 + thrust * 0.14, 1 - thrust * 0.07);
+
+  if (thrust > 0.04) {
+    const flicker = backgroundMotionEnabled() ? 0.86 + Math.sin(player.animationPhase * 8) * 0.14 : 1;
+    const plumeLength = (7 + thrust * 18) * flicker;
+    const plume = gCtx.createLinearGradient(-player.radius - plumeLength, 0, -player.radius, 0);
+    plume.addColorStop(0, "rgba(56, 232, 255, 0)");
+    plume.addColorStop(1, precision ? "rgba(245, 185, 66, 0.9)" : "rgba(56, 232, 255, 0.9)");
+    gCtx.fillStyle = plume;
+    gCtx.fillRect(-player.radius - plumeLength, -1.5 - thrust * 2, plumeLength, 3 + thrust * 4);
+  }
 
   // Outer glow
-  const pGlow = gCtx.createRadialGradient(0, 0, 4, 0, 0, 32);
+  const pGlow = gCtx.createRadialGradient(0, 0, 4, 0, 0, 32 + thrust * 5);
   pGlow.addColorStop(0, precision ? "rgba(245, 185, 66, 0.48)" : "rgba(56, 232, 255, 0.48)");
   pGlow.addColorStop(1, "rgba(56, 232, 255, 0)");
   gCtx.fillStyle = pGlow;
@@ -2289,13 +2377,15 @@ function drawGame() {
   gCtx.fillStyle = "#081728";
   gCtx.strokeStyle = coreColor;
   gCtx.lineWidth = 2.5;
+  gCtx.shadowColor = coreColor;
+  gCtx.shadowBlur = gameSettings.graphicsQuality === "high" ? 14 : 0;
   gCtx.beginPath();
   gCtx.arc(0, 0, player.radius, 0, Math.PI * 2);
   gCtx.fill();
   gCtx.stroke();
+  gCtx.shadowBlur = 0;
 
   // Direction indicator chevron
-  gCtx.rotate(player.angle);
   gCtx.fillStyle = "#ffffff";
   gCtx.beginPath();
   gCtx.moveTo(9, 0);
