@@ -18,7 +18,7 @@
   <!-- START SCREEN (Phase 1) -->
   <main id="startScreen" class="screen active">
     <div class="hero-card">
-      <div class="badge">PHASE 22 &bull; ANIMATED MECHANISM</div>
+      <div class="badge">PHASE 23 &bull; RESPONSIVE CONTROLS</div>
 
       <h1 class="game-title">
         <span class="title-top">KINETIC</span>
@@ -162,6 +162,23 @@
         <span id="bossHealthText" class="boss-health-text">5 / 5</span>
         <div class="boss-health-track" role="progressbar" aria-label="Boss core integrity" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5">
           <div id="bossHealthFill" class="boss-health-fill"></div>
+        </div>
+      </div>
+
+      <div class="touch-controls" aria-label="Touch controls">
+        <div class="touch-stick-group">
+          <span class="touch-control-caption">MOVE</span>
+          <div id="touchStick" class="touch-stick" role="group" aria-label="Virtual movement stick">
+            <span class="touch-stick-mark touch-stick-mark-up" aria-hidden="true"></span>
+            <span class="touch-stick-mark touch-stick-mark-right" aria-hidden="true"></span>
+            <span class="touch-stick-mark touch-stick-mark-down" aria-hidden="true"></span>
+            <span class="touch-stick-mark touch-stick-mark-left" aria-hidden="true"></span>
+            <span id="touchStickHandle" class="touch-stick-handle" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div class="touch-action-group" aria-label="Action controls">
+          <button id="touchPrecisionBtn" class="touch-action-btn" type="button" aria-pressed="false">Precision OFF</button>
+          <button id="touchTraceBtn" class="touch-action-btn" type="button" aria-pressed="true">Trace ON</button>
         </div>
       </div>
 
@@ -315,9 +332,10 @@
         <li><strong>Phase 20 Campaign:</strong> Review completion progress and lock status for every level from the campaign selector. Select any unlocked level to replay it.</li>
         <li><strong>Phase 21 Visuals:</strong> Explore three themed arenas with animated light fields, luminous linkage trails, and refined particle effects. Decorative motion follows your background-animation setting and reduced-motion preference.</li>
         <li><strong>Phase 22 Motion:</strong> The driver eases into turns, hovers subtly, and emits a directional thruster under acceleration. Rotating gear hubs, scrolling rotor rails, animated shuttle platforms, and bright impact particles bring each mechanism to life.</li>
+        <li><strong>Phase 23 Controls:</strong> Use WASD or arrow keys on desktop. On touch screens, steer with the virtual stick; tap Precision and Trace to activate those actions. Dragging directly on the arena also moves the driver.</li>
         <li><strong>Finale:</strong> Trace five relays in order, then synchronize three numbered gears by holding the stylus over each one while its gold tooth aligns. Dodge the rotating gears, sweeping arms, laser rails, and saws before striking the synthesis core during its brief gold opening.</li>
       </ul>
-      <p class="modal-note">Move with WASD or the arrow keys (or drag on the arena). Hold Shift for precision movement.</p>
+      <p class="modal-note">Move with WASD or the arrow keys, drag on the arena, or use the touch stick. Hold Shift or tap Precision for fine movement.</p>
       <button id="closeModalBtn" class="btn-primary" type="button">Got It</button>
     </div>
   </div>

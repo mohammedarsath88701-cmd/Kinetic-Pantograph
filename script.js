@@ -1,5 +1,5 @@
 // ============================================
-// KINETIC PANTOGRAPH - Phase 22: Character & Mechanism Motion
+// KINETIC PANTOGRAPH - Phase 23: Responsive Keyboard & Touch Controls
 // Animated Background, Start Screen, Main
 // Character, Pantograph Kinematics, Controls,
 // Mechanical Gears, Rotating Objects & Puzzles
@@ -263,6 +263,10 @@ const bossHealthText = document.getElementById("bossHealthText");
 const bossHealthFill = document.getElementById("bossHealthFill");
 const bossHealthTrack = bossHud.querySelector(".boss-health-track");
 const arenaWrapper = gameScreen.querySelector(".arena-wrapper");
+const touchStick = document.getElementById("touchStick");
+const touchStickHandle = document.getElementById("touchStickHandle");
+const touchPrecisionBtn = document.getElementById("touchPrecisionBtn");
+const touchTraceBtn = document.getElementById("touchTraceBtn");
 const levelCards = document.querySelectorAll(".level-card");
 const campaignProgressText = document.getElementById("campaignProgressText");
 const campaignProgressPercent = document.getElementById("campaignProgressPercent");
@@ -911,6 +915,7 @@ if (restartBtn) restartBtn.addEventListener("click", restartCurrentLevel);
 if (pauseMenuBtn) pauseMenuBtn.addEventListener("click", showStartScreen);
 
 function showGameScreen() {
+  clearKeys();
   if (selectedLevel > playerProgress.unlockedLevel) {
     selectedLevel = playerProgress.unlockedLevel;
   }
@@ -1215,6 +1220,9 @@ let gW = 800;
 let gH = 500;
 
 const keys = new Set();
+const touchVector = { x: 0, y: 0 };
+let touchPointerId = null;
+let touchPrecisionActive = false;
 const player = {
   x: 0,
   y: 0,
@@ -1244,16 +1252,39 @@ const arenaMotes = Array.from({ length: 64 }, () => ({
 
 function clearKeys() {
   keys.clear();
+  touchVector.x = 0;
+  touchVector.y = 0;
+  touchPointerId = null;
+  touchPrecisionActive = false;
+  touchStickHandle.style.transform = "translate(-50%, -50%)";
+  updateTouchControlLabels();
 }
 
 function updateTraceHUD() {
   hudTrace.textContent = player.traceOn ? "ON" : "OFF";
   hudTrace.classList.toggle("off", !player.traceOn);
+  updateTouchControlLabels();
+}
+
+function updateTouchControlLabels() {
+  touchTraceBtn.textContent = `Trace ${player.traceOn ? "ON" : "OFF"}`;
+  touchTraceBtn.setAttribute("aria-pressed", String(player.traceOn));
+  touchPrecisionBtn.textContent = touchPrecisionActive ? "Precision ON" : "Precision OFF";
+  touchPrecisionBtn.setAttribute("aria-pressed", String(touchPrecisionActive));
+}
+
+function toggleTrace() {
+  player.traceOn = !player.traceOn;
+  updateTraceHUD();
+  playSfx("trace");
+  emitPulse(stylus.x, stylus.y, player.traceOn ? "#38e8ff" : "#98b2cc");
 }
 
 function resizeGameCanvas() {
   const rect = gameCanvas.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return;
+  const previousWidth = gW;
+  const previousHeight = gH;
   const dpr = getCanvasPixelRatio();
   gW = rect.width;
   gH = rect.height;
@@ -1261,9 +1292,42 @@ function resizeGameCanvas() {
   gameCanvas.height = gH * dpr;
   gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+  if (gameActive && previousWidth > 0 && previousHeight > 0) {
+    const scaleX = gW / previousWidth;
+    const scaleY = gH / previousHeight;
+    player.x *= scaleX;
+    player.y *= scaleY;
+    player.vx *= scaleX;
+    player.vy *= scaleY;
+    if (pointerTarget) {
+      pointerTarget.x *= scaleX;
+      pointerTarget.y *= scaleY;
+    }
+    for (const point of playerTrail) {
+      point.x *= scaleX;
+      point.y *= scaleY;
+    }
+    for (const spark of sparks) {
+      spark.x *= scaleX;
+      spark.y *= scaleY;
+      spark.vx *= scaleX;
+      spark.vy *= scaleY;
+    }
+    for (const pulse of pulses) {
+      pulse.x *= scaleX;
+      pulse.y *= scaleY;
+      pulse.r *= Math.min(scaleX, scaleY);
+      pulse.maxR *= Math.min(scaleX, scaleY);
+    }
+    for (const text of floatingTexts) {
+      text.x *= scaleX;
+      text.y *= scaleY;
+    }
+  }
   anchor.x = gW * 0.14;
   anchor.y = gH * 0.8;
   clampPlayer();
+  updateStylus();
 }
 
 function resetPlayer() {
@@ -1329,6 +1393,11 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
+  if (e.target.closest && e.target.closest("button, input, select, textarea, [contenteditable='true']") &&
+      (code === "Space" || code === "Enter")) {
+    return;
+  }
+
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code) && gameActive) {
     e.preventDefault();
   }
@@ -1349,10 +1418,7 @@ window.addEventListener("keydown", (e) => {
   if (isPaused) return;
 
   if (code === "Space" && !e.repeat) {
-    player.traceOn = !player.traceOn;
-    updateTraceHUD();
-    playSfx("trace");
-    emitPulse(stylus.x, stylus.y, player.traceOn ? "#38e8ff" : "#98b2cc");
+    toggleTrace();
     return;
   }
 
@@ -1382,6 +1448,52 @@ function setPointerTarget(e) {
   };
 }
 
+function updateTouchStick(e) {
+  const rect = touchStick.getBoundingClientRect();
+  const handleRect = touchStickHandle.getBoundingClientRect();
+  const radius = Math.max(1, (rect.width - handleRect.width) / 2);
+  const dx = e.clientX - (rect.left + rect.width / 2);
+  const dy = e.clientY - (rect.top + rect.height / 2);
+  const distance = Math.hypot(dx, dy);
+  const scale = distance > radius ? radius / distance : 1;
+  const offsetX = dx * scale;
+  const offsetY = dy * scale;
+  touchVector.x = offsetX / radius;
+  touchVector.y = offsetY / radius;
+  touchStickHandle.style.transform = `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px))`;
+}
+
+function releaseTouchStick(e) {
+  if (e.pointerId !== touchPointerId) return;
+  touchPointerId = null;
+  touchVector.x = 0;
+  touchVector.y = 0;
+  touchStickHandle.style.transform = "translate(-50%, -50%)";
+}
+
+touchStick.addEventListener("pointerdown", (e) => {
+  if (!gameActive || isPaused || levelCompleted || gameOver) return;
+  e.preventDefault();
+  touchPointerId = e.pointerId;
+  pointerTarget = null;
+  touchStick.setPointerCapture(e.pointerId);
+  updateTouchStick(e);
+});
+touchStick.addEventListener("pointermove", (e) => {
+  if (e.pointerId === touchPointerId) updateTouchStick(e);
+});
+touchStick.addEventListener("pointerup", releaseTouchStick);
+touchStick.addEventListener("pointercancel", releaseTouchStick);
+touchStick.addEventListener("lostpointercapture", releaseTouchStick);
+touchTraceBtn.addEventListener("click", () => {
+  if (gameActive && !isPaused && !levelCompleted && !gameOver) toggleTrace();
+});
+touchPrecisionBtn.addEventListener("click", () => {
+  if (!gameActive || isPaused || levelCompleted || gameOver) return;
+  touchPrecisionActive = !touchPrecisionActive;
+  updateTouchControlLabels();
+});
+
 gameCanvas.addEventListener("pointerdown", (e) => {
   if (!gameActive) return;
   pointerDown = true;
@@ -1400,9 +1512,10 @@ window.addEventListener("pointerup", () => {
 });
 
 function updateGame(dt) {
-  const precision = keys.has("ShiftLeft") || keys.has("ShiftRight");
-  const accel = precision ? 900 : 1850;
-  const maxSpeed = precision ? 165 : 370;
+  const precision = keys.has("ShiftLeft") || keys.has("ShiftRight") || touchPrecisionActive;
+  const responsiveScale = Math.min(1.25, Math.max(0.55, Math.min(gW / 800, gH / 500)));
+  const accel = (precision ? 900 : 1850) * responsiveScale;
+  const maxSpeed = (precision ? 165 : 370) * responsiveScale;
 
   let ax = 0;
   let ay = 0;
@@ -1411,6 +1524,8 @@ function updateGame(dt) {
   if (keys.has("ArrowRight") || keys.has("KeyD")) ax += 1;
   if (keys.has("ArrowUp") || keys.has("KeyW")) ay -= 1;
   if (keys.has("ArrowDown") || keys.has("KeyS")) ay += 1;
+  ax += touchVector.x;
+  ay += touchVector.y;
 
   // Normalize diagonal input
   if (ax !== 0 || ay !== 0) {
