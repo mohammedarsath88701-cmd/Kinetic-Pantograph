@@ -74,9 +74,15 @@ body {
   transform: scale(1);
 }
 
+#startScreen {
+  overflow-y: auto;
+}
+
 /* Start Screen Card */
 .hero-card {
-  width: min(680px, 100%);
+  width: min(1180px, 100%);
+  flex: 0 0 auto;
+  margin: auto;
   background: var(--glass-bg);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -131,34 +137,98 @@ body {
 }
 
 .tagline {
-  max-width: 500px;
+  max-width: 700px;
   margin: 0 auto 26px;
   font-size: 0.98rem;
   line-height: 1.55;
   color: var(--text-muted);
 }
 
-/* 3-Level Selector Strip */
+/* Phase 20 campaign selector */
+.campaign-progress {
+  width: 100%;
+  margin: 0 auto 18px;
+  padding: 14px 18px 16px;
+  border: 1px solid rgba(56, 232, 255, 0.22);
+  border-radius: 14px;
+  background: linear-gradient(110deg, rgba(56, 232, 255, 0.07), rgba(9, 22, 39, 0.58));
+  text-align: left;
+}
+
+.campaign-progress-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 11px;
+}
+
+.campaign-progress-heading > div {
+  display: grid;
+  gap: 4px;
+}
+
+.campaign-kicker {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+}
+
+.campaign-progress-heading strong {
+  color: var(--text-main);
+  font-size: 0.9rem;
+}
+
+.campaign-progress-percent {
+  color: var(--amber);
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.campaign-progress-track,
+.level-progress-track {
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(152, 178, 204, 0.16);
+}
+
+.campaign-progress-track {
+  height: 9px;
+}
+
+.campaign-progress-fill,
+.level-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--cyan), var(--amber));
+  transition: width 0.55s cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
 .level-strip {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  gap: 14px;
   margin-bottom: 26px;
 }
 
 .level-card {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 14px 15px;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+  min-height: 225px;
+  padding: 18px;
   background: rgba(12, 30, 52, 0.65);
   border: 1px solid rgba(152, 178, 204, 0.24);
   border-radius: var(--radius-md);
   color: var(--text-main);
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.22s ease, transform 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
+  transition: border-color 0.22s ease, transform 0.22s ease, background 0.22s ease, box-shadow 0.22s ease, opacity 0.22s ease;
 }
 
 .level-card:hover {
@@ -169,7 +239,7 @@ body {
 
 .level-card:disabled {
   cursor: not-allowed;
-  opacity: 0.52;
+  opacity: 0.56;
   filter: saturate(0.55);
 }
 
@@ -189,10 +259,49 @@ body {
   box-shadow: 0 0 22px var(--amber-soft);
 }
 
+.level-card:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+
+.level-card-top,
+.level-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
 .level-num {
-  font-size: 0.78rem;
+  font-size: 1rem;
   font-weight: 800;
   letter-spacing: 0.14em;
+  color: var(--cyan);
+}
+
+.level-status {
+  padding: 5px 9px;
+  border: 1px solid rgba(152, 178, 204, 0.2);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.level-card:not(:disabled) .level-status {
+  border-color: rgba(56, 232, 255, 0.32);
+  color: var(--cyan);
+}
+
+.level-card.selected .level-status {
+  border-color: rgba(245, 185, 66, 0.5);
+  color: var(--amber);
+}
+
+.level-card.completed .level-status {
+  border-color: rgba(56, 232, 255, 0.42);
   color: var(--cyan);
 }
 
@@ -201,12 +310,42 @@ body {
 }
 
 .level-name {
-  font-size: 0.94rem;
-  font-weight: 600;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.level-description {
+  min-height: 42px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.level-progress-track {
+  height: 5px;
+  margin-top: auto;
+}
+
+.level-card-bottom {
+  align-items: flex-start;
+}
+
+.level-progress-text {
+  color: var(--text-muted);
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
 }
 
 .level-meta {
-  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  text-align: right;
+}
+
+.level-card:disabled .level-progress-text,
+.level-card:disabled .level-meta {
   color: var(--text-muted);
 }
 
@@ -1114,8 +1253,16 @@ body {
     padding: 26px 20px 20px;
   }
 
+  .campaign-progress {
+    padding: 12px 14px;
+  }
+
   .level-strip {
     grid-template-columns: 1fr;
+  }
+
+  .level-card {
+    min-height: 190px;
   }
 
   .card-footer {

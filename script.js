@@ -239,6 +239,11 @@ const bossHealthFill = document.getElementById("bossHealthFill");
 const bossHealthTrack = bossHud.querySelector(".boss-health-track");
 const arenaWrapper = gameScreen.querySelector(".arena-wrapper");
 const levelCards = document.querySelectorAll(".level-card");
+const campaignProgressText = document.getElementById("campaignProgressText");
+const campaignProgressPercent = document.getElementById("campaignProgressPercent");
+const campaignProgressFill = document.getElementById("campaignProgressFill");
+const campaignProgressTrack = document.querySelector(".campaign-progress-track");
+const startBtnLabel = document.getElementById("startBtnLabel");
 const levelOverlay = document.getElementById("levelOverlay");
 const completionCard = document.getElementById("completionCard");
 const celebrationEmblem = document.getElementById("celebrationEmblem");
@@ -278,19 +283,35 @@ function renderLevelCards() {
     const levelNum = Number(card.dataset.level);
     const unlocked = levelNum <= playerProgress.unlockedLevel;
     const completed = playerProgress.completedLevels.includes(levelNum);
-    const status = !unlocked
+    const meta = !unlocked
       ? `Complete Level ${levelNum - 1} to unlock`
       : completed
-        ? "Completed - Replay available"
+        ? "Replay available"
         : LEVEL_CARD_META[levelNum];
+    const status = completed ? "COMPLETED" : unlocked ? "UNLOCKED" : "LOCKED";
+    const completion = completed ? 100 : 0;
+    const levelName = card.querySelector(".level-name").textContent;
 
     card.disabled = !unlocked;
     card.classList.toggle("locked", !unlocked);
     card.classList.toggle("completed", completed);
     card.classList.toggle("selected", levelNum === selectedLevel);
-    card.querySelector(".level-meta").textContent = status;
-    card.setAttribute("aria-label", `Level ${levelNum}: ${card.querySelector(".level-name").textContent}. ${status}`);
+    card.querySelector(".level-status").textContent = status;
+    card.querySelector(".level-progress-text").textContent = `${completion}% COMPLETE`;
+    card.querySelector(".level-progress-fill").style.width = `${completion}%`;
+    card.querySelector(".level-meta").textContent = meta;
+    card.setAttribute("aria-pressed", String(levelNum === selectedLevel));
+    card.setAttribute("aria-label", `Level ${levelNum}: ${levelName}. ${status.toLowerCase()}. ${completion}% complete. ${meta}`);
   });
+
+  const completedCount = playerProgress.completedLevels.length;
+  const completionPercent = Math.round((completedCount / TOTAL_LEVELS) * 100);
+  campaignProgressText.textContent = `${completedCount} / ${TOTAL_LEVELS} levels completed`;
+  campaignProgressPercent.textContent = `${completionPercent}%`;
+  campaignProgressFill.style.width = `${completionPercent}%`;
+  campaignProgressTrack.setAttribute("aria-valuenow", String(completedCount));
+  campaignProgressTrack.setAttribute("aria-valuetext", `${completedCount} of ${TOTAL_LEVELS} levels completed`);
+  startBtnLabel.textContent = `Start Level ${selectedLevel}`;
 }
 
 function recordLevelCompletion() {

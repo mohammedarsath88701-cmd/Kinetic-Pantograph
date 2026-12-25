@@ -18,7 +18,7 @@
   <!-- START SCREEN (Phase 1) -->
   <main id="startScreen" class="screen active">
     <div class="hero-card">
-      <div class="badge">PHASE 19 &bull; 3-LEVEL 2D MECHANISM</div>
+      <div class="badge">PHASE 20 &bull; 3-LEVEL 2D MECHANISM</div>
 
       <h1 class="game-title">
         <span class="title-top">KINETIC</span>
@@ -29,31 +29,69 @@
         Align the linkages. Amplify every motion. Complete each level to unlock the next; progress saves on this device.
       </p>
 
+      <section class="campaign-progress" aria-label="Campaign progress">
+        <div class="campaign-progress-heading">
+          <div>
+            <span class="campaign-kicker">CAMPAIGN PROGRESS</span>
+            <strong id="campaignProgressText">0 / 3 levels completed</strong>
+          </div>
+          <span id="campaignProgressPercent" class="campaign-progress-percent">0%</span>
+        </div>
+        <div class="campaign-progress-track" role="progressbar" aria-label="Campaign completion"
+          aria-valuemin="0" aria-valuemax="3" aria-valuenow="0">
+          <div id="campaignProgressFill" class="campaign-progress-fill"></div>
+        </div>
+      </section>
+
       <!-- Exactly 3 Levels Preview / Selector -->
       <section class="level-strip" aria-label="Game Levels">
         <button class="level-card selected" data-level="1" type="button">
-          <span class="level-num">01</span>
+          <span class="level-card-top">
+            <span class="level-num">01</span>
+            <span class="level-status">UNLOCKED</span>
+          </span>
           <span class="level-name">Calibration</span>
-          <span class="level-meta">Unlocked</span>
+          <span class="level-description">Calibrate your driver and lock three nodes.</span>
+          <span class="level-progress-track" aria-hidden="true"><span class="level-progress-fill"></span></span>
+          <span class="level-card-bottom">
+            <span class="level-progress-text">0% COMPLETE</span>
+            <span class="level-meta">Unlocked</span>
+          </span>
         </button>
 
         <button class="level-card" data-level="2" type="button" disabled>
-          <span class="level-num">02</span>
+          <span class="level-card-top">
+            <span class="level-num">02</span>
+            <span class="level-status">LOCKED</span>
+          </span>
           <span class="level-name">Harmonic Ratio</span>
-          <span class="level-meta">Complete Level 1 to unlock</span>
+          <span class="level-description">Charge the nodes and face the Gearwarden.</span>
+          <span class="level-progress-track" aria-hidden="true"><span class="level-progress-fill"></span></span>
+          <span class="level-card-bottom">
+            <span class="level-progress-text">0% COMPLETE</span>
+            <span class="level-meta">Complete Level 1 to unlock</span>
+          </span>
         </button>
 
         <button class="level-card" data-level="3" type="button" disabled>
-          <span class="level-num">03</span>
+          <span class="level-card-top">
+            <span class="level-num">03</span>
+            <span class="level-status">LOCKED</span>
+          </span>
           <span class="level-name">Grand Synthesis</span>
-          <span class="level-meta">Complete Level 2 to unlock</span>
+          <span class="level-description">Trace the relays and master the synthesis core.</span>
+          <span class="level-progress-track" aria-hidden="true"><span class="level-progress-fill"></span></span>
+          <span class="level-card-bottom">
+            <span class="level-progress-text">0% COMPLETE</span>
+            <span class="level-meta">Complete Level 2 to unlock</span>
+          </span>
         </button>
       </section>
 
       <div class="actions">
         <button id="startBtn" class="btn-primary" type="button">
           <span class="btn-icon">&#9654;</span>
-          Start Game
+          <span id="startBtnLabel">Start Level 1</span>
         </button>
         <button id="howToBtn" class="btn-secondary" type="button">
           How to Play
@@ -274,6 +312,7 @@
         <li><strong>Phase 17 Progression:</strong> Complete a level to unlock the next one. Your unlocked and completed levels are saved locally on this device.</li>
         <li><strong>Phase 18 Settings:</strong> Adjust master sound, sound-effects and music volume, graphics quality, and decorative background animations from the Settings menu.</li>
         <li><strong>Phase 19 Victory:</strong> Earn time and hull rewards, review your score breakdown after each level, and see your full run total on the finale screen.</li>
+        <li><strong>Phase 20 Campaign:</strong> Review completion progress and lock status for every level from the campaign selector. Select any unlocked level to replay it.</li>
         <li><strong>Finale:</strong> Trace five relays in order, then synchronize three numbered gears by holding the stylus over each one while its gold tooth aligns. Dodge the rotating gears, sweeping arms, laser rails, and saws before striking the synthesis core during its brief gold opening.</li>
       </ul>
       <p class="modal-note">Move with WASD or the arrow keys (or drag on the arena). Hold Shift for precision movement.</p>
