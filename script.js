@@ -171,6 +171,7 @@ let levelElapsed = 0;
 let timeRemaining = 60;
 let lastWarnSec = -1;
 let levelScore = 0;
+let runResults = [];
 let combo = 1;
 let comboTimer = 0;
 let bestScore = Number(localStorage.getItem("kinetic_pantograph_best") || 0);
@@ -239,13 +240,22 @@ const bossHealthTrack = bossHud.querySelector(".boss-health-track");
 const arenaWrapper = gameScreen.querySelector(".arena-wrapper");
 const levelCards = document.querySelectorAll(".level-card");
 const levelOverlay = document.getElementById("levelOverlay");
+const completionCard = document.getElementById("completionCard");
+const celebrationEmblem = document.getElementById("celebrationEmblem");
+const completionRewards = document.getElementById("completionRewards");
+const runSummary = document.getElementById("runSummary");
 const overlayBadge = document.getElementById("overlayBadge");
 const overlayTitle = document.getElementById("overlayTitle");
 const overlayStars = document.getElementById("overlayStars");
 const overlayText = document.getElementById("overlayText");
 const statTime = document.getElementById("statTime");
+const statBaseScore = document.getElementById("statBaseScore");
+const statTimeReward = document.getElementById("statTimeReward");
+const statHullReward = document.getElementById("statHullReward");
 const statScore = document.getElementById("statScore");
 const statBest = document.getElementById("statBest");
+const statRunScore = document.getElementById("statRunScore");
+const statRunRewards = document.getElementById("statRunRewards");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
 const replayLevelBtn = document.getElementById("replayLevelBtn");
 
@@ -592,6 +602,12 @@ function triggerGameOver(badge = "HULL BREACHED", message = "Avoid the orbiting 
   gameOver = true;
   playSfx("gameover");
   saveBestScore();
+  completionCard.classList.remove("level-complete", "final-victory");
+  completionCard.classList.add("game-over-card");
+  levelOverlay.classList.remove("victory-overlay");
+  celebrationEmblem.hidden = true;
+  completionRewards.hidden = true;
+  runSummary.hidden = true;
   overlayBadge.textContent = badge;
   overlayTitle.textContent = badge === "TIME EXPIRED" ? "Time's Up!" : "Game Over";
   overlayStars.textContent = "\u2606\u2606\u2606";
@@ -601,6 +617,7 @@ function triggerGameOver(badge = "HULL BREACHED", message = "Avoid the orbiting 
   nextLevelBtn.textContent = "Restart Run";
   replayLevelBtn.textContent = "Main Menu";
   levelOverlay.hidden = false;
+  nextLevelBtn.focus();
 }
 
 function initLevelPuzzle() {
@@ -713,25 +730,48 @@ function beginLevelThreeCore() {
 }
 
 function triggerLevelComplete() {
+  if (levelCompleted || gameOver) return;
   levelCompleted = true;
   recordLevelCompletion();
   playSfx("win");
+  const baseScore = levelScore;
   const timeBonus = Math.max(0, Math.round(300 - levelElapsed * 6));
   const hullBonus = hull === MAX_HULL ? 250 : 0;
   levelScore += timeBonus + hullBonus;
   hudScore.textContent = String(levelScore);
   saveBestScore();
 
+  const previousResult = runResults.findIndex((result) => result.level === selectedLevel);
+  const levelResult = { level: selectedLevel, score: levelScore, rewards: timeBonus + hullBonus };
+  if (previousResult >= 0) {
+    runResults[previousResult] = levelResult;
+  } else {
+    runResults.push(levelResult);
+  }
+  const runScore = runResults.reduce((total, result) => total + result.score, 0);
+  const runRewards = runResults.reduce((total, result) => total + result.rewards, 0);
+
   const stars = selectedLevel === 3
     ? levelElapsed <= 45 ? 3 : levelElapsed <= 75 ? 2 : 1
     : levelElapsed <= 15 ? 3 : levelElapsed <= 30 ? 2 : 1;
   overlayStars.textContent = "\u2605".repeat(stars) + "\u2606".repeat(3 - stars);
   statTime.textContent = formatTime(levelElapsed);
+  statBaseScore.textContent = String(baseScore);
+  statTimeReward.textContent = `+${timeBonus}`;
+  statHullReward.textContent = `+${hullBonus}`;
   statScore.textContent = String(levelScore);
+  statRunScore.textContent = String(runScore);
+  statRunRewards.textContent = `+${runRewards}`;
 
-  const bonusNote = hullBonus > 0 ? ` | Perfect Hull +${hullBonus}` : "";
   const isFinal = selectedLevel >= TOTAL_LEVELS;
   const bossVictory = selectedLevel === 2 && bossState.defeated;
+  completionCard.classList.remove("game-over-card");
+  completionCard.classList.add("level-complete");
+  completionCard.classList.toggle("final-victory", isFinal);
+  levelOverlay.classList.toggle("victory-overlay", isFinal);
+  celebrationEmblem.hidden = false;
+  completionRewards.hidden = false;
+  runSummary.hidden = false;
   overlayBadge.textContent = isFinal ? "ALL 3 LEVELS COMPLETE" : bossVictory ? "GEARWARDEN DEFEATED" : "MECHANISM SYNCED";
   overlayTitle.textContent = isFinal
     ? "Grand Synthesis Achieved!"
@@ -739,15 +779,19 @@ function triggerLevelComplete() {
       ? "Boss Challenge Won!"
       : `Level ${selectedLevel} Complete!`;
   overlayText.textContent = isFinal
-    ? `Time bonus +${timeBonus}${bonusNote}. You mastered all 3 levels!`
-    : `Time bonus +${timeBonus}${bonusNote}. Next: Level ${selectedLevel + 1} (${LEVELS[selectedLevel].name}).`;
+    ? `All three mechanisms aligned. Your final run score is ${runScore}.`
+    : bossVictory
+      ? `Gearwarden defeated. Level ${selectedLevel + 1} is unlocked.`
+      : `Level ${selectedLevel} complete. Level ${selectedLevel + 1} is unlocked.`;
   nextLevelBtn.textContent = isFinal ? "Back to Menu" : "Next Level \u2192";
   levelOverlay.hidden = false;
+  nextLevelBtn.focus();
 }
 
 nextLevelBtn.addEventListener("click", () => {
   if (gameOver) {
     lives = MAX_LIVES;
+    runResults = [];
     selectedLevel = 1;
     levelCards.forEach((c) => c.classList.toggle("selected", Number(c.dataset.level) === selectedLevel));
     updateLivesHUD();
@@ -841,6 +885,7 @@ function showStartScreen() {
 }
 
 startBtn.addEventListener("click", () => {
+  runResults = [];
   lives = MAX_LIVES;
   updateLivesHUD();
   showGameScreen();
