@@ -1623,7 +1623,7 @@ window.addEventListener("keydown", (e) => {
   }
 
   if (e.target.closest && e.target.closest("button, input, select, textarea, [contenteditable='true']") &&
-      (code === "Space" || code === "Enter")) {
+    (code === "Space" || code === "Enter")) {
     return;
   }
 
@@ -1968,8 +1968,8 @@ function updateGame(dt) {
   }
 
   if (!levelCompleted && !gameOver && bossState.active && !bossState.defeated && bossState.exposed &&
-      bossState.hitCooldown <= 0 &&
-      Math.hypot(stylus.x - bossState.targetX, stylus.y - bossState.targetY) <= 17) {
+    bossState.hitCooldown <= 0 &&
+    Math.hypot(stylus.x - bossState.targetX, stylus.y - bossState.targetY) <= 17) {
     bossState.health = Math.max(0, bossState.health - 1);
     bossState.hitCooldown = 0.65;
     levelScore += 200;
@@ -2583,24 +2583,24 @@ function drawGame() {
       gCtx.stroke();
       gCtx.shadowBlur = 0;
     }
-      const trailStart = playerTrail[0];
-      const trailEnd = playerTrail[playerTrail.length - 1];
-      const trailGradient = gCtx.createLinearGradient(
-        trailStart.x,
-        trailStart.y,
-        trailEnd.x,
-        trailEnd.y
-      );
-      trailGradient.addColorStop(0, "rgba(56, 232, 255, 0.08)");
-      trailGradient.addColorStop(1, "rgba(56, 232, 255, 0.78)");
-      gCtx.strokeStyle = trailGradient;
-      gCtx.lineWidth = 2.8;
-      gCtx.beginPath();
-      gCtx.moveTo(trailStart.x, trailStart.y);
-      for (let i = 1; i < playerTrail.length; i++) {
-        gCtx.lineTo(playerTrail[i].x, playerTrail[i].y);
-      }
-      gCtx.stroke();
+    const trailStart = playerTrail[0];
+    const trailEnd = playerTrail[playerTrail.length - 1];
+    const trailGradient = gCtx.createLinearGradient(
+      trailStart.x,
+      trailStart.y,
+      trailEnd.x,
+      trailEnd.y
+    );
+    trailGradient.addColorStop(0, "rgba(56, 232, 255, 0.08)");
+    trailGradient.addColorStop(1, "rgba(56, 232, 255, 0.78)");
+    gCtx.strokeStyle = trailGradient;
+    gCtx.lineWidth = 2.8;
+    gCtx.beginPath();
+    gCtx.moveTo(trailStart.x, trailStart.y);
+    for (let i = 1; i < playerTrail.length; i++) {
+      gCtx.lineTo(playerTrail[i].x, playerTrail[i].y);
+    }
+    gCtx.stroke();
     gCtx.restore();
   }
 
