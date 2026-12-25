@@ -1,5 +1,5 @@
 // ============================================
-// KINETIC PANTOGRAPH - Phase 14: Grand Synthesis Finale
+// KINETIC PANTOGRAPH - Phase 21: Themed Visual Effects
 // Animated Background, Start Screen, Main
 // Character, Pantograph Kinematics, Controls,
 // Mechanical Gears, Rotating Objects & Puzzles
@@ -98,6 +98,30 @@ const LEVELS = [
   },
 ];
 
+const ARENA_THEMES = [
+  {
+    deep: "#071522",
+    mid: "#0d2940",
+    glow: "rgba(56, 232, 255, 0.16)",
+    accent: "rgba(56, 232, 255, 0.2)",
+    ring: "rgba(125, 225, 255, 0.09)",
+  },
+  {
+    deep: "#10142b",
+    mid: "#20294a",
+    glow: "rgba(151, 129, 255, 0.18)",
+    accent: "rgba(177, 154, 255, 0.22)",
+    ring: "rgba(194, 179, 255, 0.1)",
+  },
+  {
+    deep: "#101522",
+    mid: "#30253b",
+    glow: "rgba(245, 185, 66, 0.16)",
+    accent: "rgba(255, 123, 151, 0.18)",
+    ring: "rgba(245, 185, 120, 0.1)",
+  },
+];
+
 const PROGRESS_STORAGE_KEY = "kinetic_pantograph_progress";
 const SETTINGS_STORAGE_KEY = "kinetic_pantograph_settings";
 const DEFAULT_SETTINGS = {
@@ -155,6 +179,7 @@ function loadGameSettings() {
 
 const playerProgress = loadPlayerProgress();
 const gameSettings = loadGameSettings();
+const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 let selectedLevel = 1;
 let gameActive = false;
 let isPaused = false;
@@ -356,6 +381,20 @@ function updateSettingsUI() {
   audioToggleBtn.setAttribute("aria-pressed", String(audioEnabled));
 }
 
+function updateArenaVisualSettings() {
+  arenaWrapper.classList.toggle("static-atmosphere", !backgroundMotionEnabled());
+}
+
+function backgroundMotionEnabled() {
+  return gameSettings.backgroundAnimations && !reducedMotionQuery.matches;
+}
+
+if (typeof reducedMotionQuery.addEventListener === "function") {
+  reducedMotionQuery.addEventListener("change", updateArenaVisualSettings);
+} else {
+  reducedMotionQuery.addListener(updateArenaVisualSettings);
+}
+
 function applyMasterSound(enabled) {
   audioEnabled = enabled;
   gameSettings.masterSound = enabled;
@@ -376,6 +415,7 @@ function applyMasterSound(enabled) {
 function setMasterSound(enabled) {
   applyMasterSound(enabled);
   updateSettingsUI();
+  updateArenaVisualSettings();
   saveGameSettings();
 }
 
@@ -527,12 +567,14 @@ graphicsQualitySelect.addEventListener("change", () => {
 });
 backgroundAnimationsToggle.addEventListener("change", () => {
   gameSettings.backgroundAnimations = backgroundAnimationsToggle.checked;
+  updateArenaVisualSettings();
   saveGameSettings();
 });
 resetSettingsBtn.addEventListener("click", () => {
   Object.assign(gameSettings, DEFAULT_SETTINGS);
   applyMasterSound(gameSettings.masterSound);
   updateSettingsUI();
+  updateArenaVisualSettings();
   resizeBgCanvas();
   if (gameActive) resizeGameCanvas();
   saveGameSettings();
@@ -877,9 +919,13 @@ function showGameScreen() {
   hudLevel.textContent = `${info.id} / ${TOTAL_LEVELS}`;
   hudRatio.textContent = `${info.ratio.toFixed(1)}\u00d7`;
   levelBanner.textContent = `Level ${info.id}: ${info.name}`;
+  arenaWrapper.dataset.level = String(info.id);
 
   startScreen.classList.remove("active");
   gameScreen.classList.add("active");
+  arenaWrapper.classList.remove("arena-enter");
+  void arenaWrapper.offsetWidth;
+  arenaWrapper.classList.add("arena-enter");
   gameActive = true;
   isPaused = false;
   pauseOverlay.hidden = true;
@@ -1159,6 +1205,13 @@ const playerTrail = [];
 const sparks = [];
 const pulses = [];
 const MAX_PLAYER_TRAIL = 260;
+const arenaMotes = Array.from({ length: 64 }, () => ({
+  x: Math.random(),
+  y: Math.random(),
+  radius: 0.7 + Math.random() * 1.5,
+  speed: 0.4 + Math.random() * 1.2,
+  phase: Math.random() * Math.PI * 2,
+}));
 
 function clearKeys() {
   keys.clear();
@@ -2003,6 +2056,62 @@ function drawArenaMechanisms() {
   }
 }
 
+function drawArenaAtmosphere() {
+  const theme = ARENA_THEMES[selectedLevel - 1];
+  const background = gCtx.createLinearGradient(0, 0, gW, gH);
+  background.addColorStop(0, theme.deep);
+  background.addColorStop(0.52, theme.mid);
+  background.addColorStop(1, theme.deep);
+  gCtx.fillStyle = background;
+  gCtx.fillRect(0, 0, gW, gH);
+
+  const focusX = gW * (selectedLevel === 1 ? 0.42 : 0.66);
+  const focusY = gH * 0.46;
+  const bloom = gCtx.createRadialGradient(focusX, focusY, 8, focusX, focusY, Math.max(gW, gH) * 0.7);
+  bloom.addColorStop(0, theme.glow);
+  bloom.addColorStop(1, "rgba(4, 10, 20, 0)");
+  gCtx.fillStyle = bloom;
+  gCtx.fillRect(0, 0, gW, gH);
+
+  gCtx.save();
+  gCtx.translate(focusX, focusY);
+  gCtx.rotate(backgroundMotionEnabled() ? mechTime * 0.012 : 0);
+  gCtx.strokeStyle = theme.ring;
+  gCtx.lineWidth = 1;
+  gCtx.setLineDash([3, 13]);
+  for (const radius of [Math.min(gW, gH) * 0.22, Math.min(gW, gH) * 0.34]) {
+    gCtx.beginPath();
+    gCtx.arc(0, 0, radius, 0, Math.PI * 2);
+    gCtx.stroke();
+  }
+  gCtx.setLineDash([]);
+  gCtx.restore();
+
+  if (!backgroundMotionEnabled()) return;
+
+  const sweepX = ((mechTime * 42) % (gW + 300)) - 150;
+  const sweep = gCtx.createLinearGradient(sweepX - 130, 0, sweepX + 130, 0);
+  sweep.addColorStop(0, "rgba(255, 255, 255, 0)");
+  sweep.addColorStop(0.5, theme.accent);
+  sweep.addColorStop(1, "rgba(255, 255, 255, 0)");
+  gCtx.fillStyle = sweep;
+  gCtx.fillRect(0, 0, gW, gH);
+
+  const moteCount = gameSettings.graphicsQuality === "low" ? 18 : arenaMotes.length;
+  gCtx.save();
+  for (let i = 0; i < moteCount; i++) {
+    const mote = arenaMotes[i];
+    const y = ((mote.y * gH - mechTime * mote.speed * 8) % (gH + 20) + gH + 20) % (gH + 20) - 10;
+    const alpha = 0.18 + (Math.sin(mechTime * 1.8 + mote.phase) + 1) * 0.16;
+    gCtx.globalAlpha = alpha;
+    gCtx.fillStyle = i % 5 === 0 ? "#f5d894" : "#b9f5ff";
+    gCtx.beginPath();
+    gCtx.arc(mote.x * gW, y, mote.radius, 0, Math.PI * 2);
+    gCtx.fill();
+  }
+  gCtx.restore();
+}
+
 function drawGame() {
   gCtx.save();
   if (shakeTimer > 0) {
@@ -2010,6 +2119,7 @@ function drawGame() {
     gCtx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
   }
   gCtx.clearRect(-20, -20, gW + 40, gH + 40);
+  drawArenaAtmosphere();
   drawBlueprintGrid(gCtx, gW, gH, 40, 0.07);
   drawArenaMechanisms();
 
@@ -2027,6 +2137,19 @@ function drawGame() {
   if (playerTrail.length > 1) {
     gCtx.save();
     gCtx.lineCap = "round";
+    if (gameSettings.graphicsQuality === "high") {
+      gCtx.beginPath();
+      gCtx.moveTo(playerTrail[0].x, playerTrail[0].y);
+      for (let i = 1; i < playerTrail.length; i++) {
+        gCtx.lineTo(playerTrail[i].x, playerTrail[i].y);
+      }
+      gCtx.strokeStyle = "rgba(56, 232, 255, 0.28)";
+      gCtx.lineWidth = 10;
+      gCtx.shadowColor = "#38e8ff";
+      gCtx.shadowBlur = 14;
+      gCtx.stroke();
+      gCtx.shadowBlur = 0;
+    }
     for (let i = 1; i < playerTrail.length; i++) {
       const ratio = i / playerTrail.length;
       gCtx.strokeStyle = `rgba(56, 232, 255, ${ratio * 0.78})`;
@@ -2040,15 +2163,21 @@ function drawGame() {
   }
 
   // Sparks
+  gCtx.save();
+  gCtx.lineCap = "round";
   for (const s of sparks) {
     const a = Math.max(0, s.life / s.maxLife);
-    gCtx.fillStyle = s.color;
-    gCtx.globalAlpha = a * 0.8;
+    gCtx.globalAlpha = a * 0.82;
+    gCtx.strokeStyle = s.color;
+    gCtx.lineWidth = Math.max(1, s.r * a);
+    gCtx.shadowColor = s.color;
+    gCtx.shadowBlur = gameSettings.graphicsQuality === "high" ? 8 : 0;
     gCtx.beginPath();
-    gCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-    gCtx.fill();
+    gCtx.moveTo(s.x, s.y);
+    gCtx.lineTo(s.x - s.vx * 0.025, s.y - s.vy * 0.025);
+    gCtx.stroke();
   }
-  gCtx.globalAlpha = 1;
+  gCtx.restore();
 
   // Pantograph linkage arms
   const dx = player.x - anchor.x;
@@ -2062,13 +2191,22 @@ function drawGame() {
   const jointB = { x: (player.x + stylus.x) * 0.5 + nx * offset, y: (player.y + stylus.y) * 0.5 + ny * offset };
 
   const drawBar = (a, b, color, w) => {
+    gCtx.save();
     gCtx.strokeStyle = color;
-    gCtx.lineWidth = w;
     gCtx.lineCap = "round";
+    gCtx.lineWidth = w + 4;
+    gCtx.globalAlpha = 0.28;
+    gCtx.shadowColor = color;
+    gCtx.shadowBlur = gameSettings.graphicsQuality === "high" ? 12 : 0;
     gCtx.beginPath();
     gCtx.moveTo(a.x, a.y);
     gCtx.lineTo(b.x, b.y);
     gCtx.stroke();
+    gCtx.globalAlpha = 1;
+    gCtx.shadowBlur = 0;
+    gCtx.lineWidth = w;
+    gCtx.stroke();
+    gCtx.restore();
   };
 
   drawBar(anchor, jointA, "rgba(245, 185, 66, 0.72)", 6);
@@ -2208,7 +2346,7 @@ function animate(now) {
   // Background animation
   bgCtx.clearRect(0, 0, bgW, bgH);
   drawBlueprintGrid(bgCtx, bgW, bgH, 48, 0.06);
-  if (gameSettings.backgroundAnimations) {
+  if (backgroundMotionEnabled()) {
     drawGear(bgCtx, bgW * 0.14, bgH * 0.22, 62, 16, bgTime * 0.18, "rgba(56, 232, 255, 0.14)");
     drawGear(bgCtx, bgW * 0.87, bgH * 0.78, 86, 20, -bgTime * 0.13, "rgba(245, 185, 66, 0.14)");
     drawGear(bgCtx, bgW * 0.84, bgH * 0.2, 42, 12, bgTime * 0.26, "rgba(56, 232, 255, 0.1)");

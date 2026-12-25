@@ -507,6 +507,7 @@ body {
   flex: 1;
   width: min(1100px, 100%);
   min-height: 360px;
+  isolation: isolate;
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid rgba(56, 232, 255, 0.34);
@@ -514,6 +515,94 @@ body {
   box-shadow:
     0 20px 56px rgba(0, 0, 0, 0.55),
     inset 0 0 42px rgba(56, 232, 255, 0.06);
+  transition: border-color 0.45s ease, box-shadow 0.45s ease;
+}
+
+.arena-wrapper[data-level="1"] {
+  --arena-halo: rgba(56, 232, 255, 0.2);
+  --arena-edge: rgba(56, 232, 255, 0.42);
+}
+
+.arena-wrapper[data-level="2"] {
+  --arena-halo: rgba(151, 129, 255, 0.22);
+  --arena-edge: rgba(177, 154, 255, 0.46);
+}
+
+.arena-wrapper[data-level="3"] {
+  --arena-halo: rgba(245, 185, 66, 0.2);
+  --arena-edge: rgba(245, 185, 66, 0.48);
+}
+
+.arena-wrapper::before,
+.arena-wrapper::after {
+  position: absolute;
+  inset: -28%;
+  z-index: 0;
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+
+.arena-wrapper::before {
+  background:
+    radial-gradient(ellipse at 24% 40%, var(--arena-halo, rgba(56, 232, 255, 0.16)), transparent 48%),
+    radial-gradient(ellipse at 76% 58%, rgba(245, 185, 66, 0.09), transparent 44%);
+  filter: blur(18px);
+  animation: arenaLightDrift 18s ease-in-out infinite alternate;
+}
+
+.arena-wrapper::after {
+  inset: -42%;
+  background: repeating-radial-gradient(circle at center, transparent 0 62px, rgba(185, 225, 255, 0.035) 63px 64px, transparent 65px 112px);
+  opacity: 0.8;
+  animation: arenaOrbit 74s linear infinite;
+}
+
+.arena-wrapper[data-level="2"] {
+  border-color: var(--arena-edge);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55), 0 0 30px rgba(151, 129, 255, 0.1), inset 0 0 42px rgba(151, 129, 255, 0.06);
+}
+
+.arena-wrapper[data-level="3"] {
+  border-color: var(--arena-edge);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55), 0 0 32px rgba(245, 185, 66, 0.1), inset 0 0 42px rgba(245, 185, 66, 0.055);
+}
+
+.arena-wrapper.arena-enter {
+  animation: arenaEnter 0.62s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.arena-wrapper.static-atmosphere::before,
+.arena-wrapper.static-atmosphere::after {
+  animation: none;
+}
+
+@keyframes arenaLightDrift {
+  from {
+    transform: translate3d(-2%, -1%, 0) scale(0.98);
+  }
+
+  to {
+    transform: translate3d(2%, 1%, 0) scale(1.04);
+  }
+}
+
+@keyframes arenaOrbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes arenaEnter {
+  from {
+    opacity: 0.35;
+    transform: translateY(12px) scale(0.992);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .damage-flash {
@@ -542,6 +631,8 @@ body {
 }
 
 #gameCanvas {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   display: block;
@@ -551,6 +642,7 @@ body {
 
 .arena-badge {
   position: absolute;
+  z-index: 2;
   top: 12px;
   left: 14px;
   padding: 5px 12px;
@@ -567,6 +659,7 @@ body {
 /* Phase 4 Objective Pill & Overlay Stats */
 .objective-pill {
   position: absolute;
+  z-index: 2;
   top: 12px;
   right: 14px;
   padding: 5px 13px;
@@ -582,6 +675,7 @@ body {
 
 .boss-hud {
   position: absolute;
+  z-index: 2;
   top: 48px;
   left: 50%;
   z-index: 2;
@@ -962,6 +1056,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .arena-wrapper::before,
+  .arena-wrapper::after,
+  .arena-wrapper.arena-enter,
   .victory-overlay::before,
   .celebration-emblem::before,
   .completion-card.level-complete .celebration-emblem,
