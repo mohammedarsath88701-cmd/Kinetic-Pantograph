@@ -1,5 +1,5 @@
 // ============================================
-// KINETIC PANTOGRAPH - Phase 24: Layered Audio & Level Themes
+// KINETIC PANTOGRAPH - Phase 25: Gameplay HUD
 // Animated Background, Start Screen, Main
 // Character, Pantograph Kinematics, Controls,
 // Mechanical Gears, Rotating Objects & Puzzles
@@ -249,6 +249,10 @@ const hudScore = document.getElementById("hudScore");
 const hudCombo = document.getElementById("hudCombo");
 const hudHull = document.getElementById("hudHull");
 const hudLives = document.getElementById("hudLives");
+const hudProgressDetail = document.getElementById("hudProgressDetail");
+const hudProgressTrack = document.getElementById("hudProgressTrack");
+const hudProgressFill = document.getElementById("hudProgressFill");
+const hudProgressPercent = document.getElementById("hudProgressPercent");
 const hudTrace = document.getElementById("hudTrace");
 const audioToggleBtn = document.getElementById("audioToggleBtn");
 const pauseBtn = document.getElementById("pauseBtn");
@@ -779,7 +783,28 @@ function updateNodesHUD() {
   const done = activeNodes.filter((n) => n.activated).length;
   hudNodes.textContent = `${done} / ${activeNodes.length}`;
   hudScore.textContent = String(levelScore);
+  updateLevelProgressHUD();
   updateObjectiveHUD();
+}
+
+function updateLevelProgressHUD() {
+  const completedNodes = activeNodes.filter((node) => node.activated).length;
+  const bossSteps = selectedLevel > 1 ? bossState.maxHealth : 0;
+  const completedBossSteps = selectedLevel > 1
+    ? bossState.maxHealth - bossState.health
+    : 0;
+  const totalSteps = activeNodes.length + bossSteps;
+  const completedSteps = Math.min(totalSteps, completedNodes + completedBossSteps);
+  const progress = totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
+
+  hudProgressDetail.textContent = `${completedSteps} / ${totalSteps} STEPS`;
+  hudProgressPercent.textContent = `${progress}%`;
+  hudProgressFill.style.width = `${progress}%`;
+  hudProgressTrack.setAttribute("aria-valuenow", String(progress));
+  hudProgressTrack.setAttribute(
+    "aria-valuetext",
+    `Level ${selectedLevel}: ${completedSteps} of ${totalSteps} objective steps complete (${progress}%)`
+  );
 }
 
 function updateHullHUD() {
@@ -911,6 +936,7 @@ function updateBossHUD() {
   bossHealthFill.style.width = `${(bossState.health / bossState.maxHealth) * 100}%`;
   bossHealthTrack.setAttribute("aria-valuemax", String(bossState.maxHealth));
   bossHealthTrack.setAttribute("aria-valuenow", String(bossState.health));
+  updateLevelProgressHUD();
 }
 
 function beginLevelTwoBoss() {
@@ -947,6 +973,7 @@ function beginLevelThreeCore() {
 function triggerLevelComplete() {
   if (levelCompleted || gameOver) return;
   levelCompleted = true;
+  updateLevelProgressHUD();
   stopMusicLoop();
   recordLevelCompletion();
   playSfx("win");

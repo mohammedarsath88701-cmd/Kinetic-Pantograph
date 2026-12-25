@@ -18,7 +18,7 @@
   <!-- START SCREEN (Phase 1) -->
   <main id="startScreen" class="screen active">
     <div class="hero-card">
-      <div class="badge">PHASE 24 &bull; IMMERSIVE AUDIO</div>
+      <div class="badge">PHASE 25 &bull; GAMEPLAY HUD</div>
 
       <h1 class="game-title">
         <span class="title-top">KINETIC</span>
@@ -124,11 +124,11 @@
         <span class="hud-label">NODES</span>
         <span id="hudNodes" class="hud-value">0 / 3</span>
       </div>
-      <div class="hud-center">
+      <div class="hud-center hud-metric-time">
         <span class="hud-label">TIME</span>
         <span id="hudTime" class="hud-status">00:00</span>
       </div>
-      <div class="hud-center">
+      <div class="hud-center hud-metric-score">
         <span class="hud-label">SCORE</span>
         <span id="hudScore" class="hud-value">0</span>
       </div>
@@ -136,11 +136,11 @@
         <span class="hud-label">COMBO</span>
         <span id="hudCombo" class="hud-status">x1</span>
       </div>
-      <div class="hud-center">
-        <span class="hud-label">HULL</span>
+      <div class="hud-center hud-metric-health">
+        <span class="hud-label">HEALTH</span>
         <span id="hudHull" class="hud-value">&#9829;&#9829;&#9829;</span>
       </div>
-      <div class="hud-center">
+      <div class="hud-center hud-metric-lives">
         <span class="hud-label">LIVES</span>
         <span id="hudLives" class="hud-value">3</span>
       </div>
@@ -150,6 +150,18 @@
       </div>
       <button id="audioToggleBtn" class="btn-hud" type="button" title="Toggle Sound & Music">&#128266; Audio</button>
       <button id="pauseBtn" class="btn-hud" type="button" title="Pause Game (P / Esc)">&#10074;&#10074; Pause</button>
+      <div class="hud-level-progress">
+        <div class="hud-progress-caption">
+          <span class="hud-progress-label">LEVEL PROGRESS</span>
+          <span id="hudProgressDetail" class="hud-progress-detail">0 / 3 STEPS</span>
+        </div>
+        <div id="hudProgressTrack" class="hud-progress-track" role="progressbar" aria-label="Level objective progress"
+          aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+          aria-valuetext="Level 1: 0 of 3 objective steps complete (0%)">
+          <div id="hudProgressFill" class="hud-progress-fill"></div>
+        </div>
+        <strong id="hudProgressPercent" class="hud-progress-percent">0%</strong>
+      </div>
     </header>
 
     <div class="arena-wrapper">
@@ -334,6 +346,7 @@
         <li><strong>Phase 22 Motion:</strong> The driver eases into turns, hovers subtly, and emits a directional thruster under acceleration. Rotating gear hubs, scrolling rotor rails, animated shuttle platforms, and bright impact particles bring each mechanism to life.</li>
         <li><strong>Phase 23 Controls:</strong> Use WASD or arrow keys on desktop. On touch screens, steer with the virtual stick; tap Precision and Trace to activate those actions. Dragging directly on the arena also moves the driver.</li>
         <li><strong>Phase 24 Audio:</strong> Each level has its own synthesized music theme with smooth transitions. Sound effects respond to gameplay, and master, music, and effects volume can be adjusted in Settings.</li>
+        <li><strong>Phase 25 HUD:</strong> Track your score, health, lives, countdown, and objective progress from the gameplay display. The progress bar includes relay nodes and boss-core strikes.</li>
         <li><strong>Finale:</strong> Trace five relays in order, then synchronize three numbered gears by holding the stylus over each one while its gold tooth aligns. Dodge the rotating gears, sweeping arms, laser rails, and saws before striking the synthesis core during its brief gold opening.</li>
       </ul>
       <p class="modal-note">Move with WASD or the arrow keys, drag on the arena, or use the touch stick. Hold Shift or tap Precision for fine movement.</p>
