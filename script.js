@@ -1,5 +1,5 @@
 // ============================================
-// KINETIC PANTOGRAPH - Phase 25: Gameplay HUD
+// KINETIC PANTOGRAPH - Phase 26: Performance & Stability
 // Animated Background, Start Screen, Main
 // Character, Pantograph Kinematics, Controls,
 // Mechanical Gears, Rotating Objects & Puzzles
@@ -194,6 +194,8 @@ let shakeTimer = 0;
 let mechTime = 0;
 let levelElapsed = 0;
 let timeRemaining = 60;
+let lastDisplayedTimerSecond = null;
+let timerIsUrgent = false;
 let lastWarnSec = -1;
 let levelScore = 0;
 let runResults = [];
@@ -206,6 +208,10 @@ let activeBonuses = [];
 let activePlatforms = [];
 let floatingTexts = [];
 let outOfOrderCooldown = 0;
+let backgroundCanvasDirty = true;
+let animationFrameId = null;
+let resizeFrameId = null;
+let lastTime = performance.now();
 const bossState = {
   active: false,
   defeated: false,
@@ -425,6 +431,8 @@ function updateSettingsUI() {
 
 function updateArenaVisualSettings() {
   arenaWrapper.classList.toggle("static-atmosphere", !backgroundMotionEnabled());
+  backgroundCanvasDirty = true;
+  scheduleAnimationFrame();
 }
 
 function backgroundMotionEnabled() {
@@ -717,6 +725,7 @@ graphicsQualitySelect.addEventListener("change", () => {
   gameSettings.graphicsQuality = graphicsQualitySelect.value;
   resizeBgCanvas();
   if (gameActive) resizeGameCanvas();
+  scheduleAnimationFrame();
   saveGameSettings();
 });
 backgroundAnimationsToggle.addEventListener("change", () => {
@@ -735,6 +744,7 @@ resetSettingsBtn.addEventListener("click", () => {
   saveGameSettings();
 });
 updateSettingsUI();
+updateArenaVisualSettings();
 
 // Level Selection (Strictly 1 to 3)
 renderLevelCards();
@@ -785,6 +795,18 @@ function updateNodesHUD() {
   hudScore.textContent = String(levelScore);
   updateLevelProgressHUD();
   updateObjectiveHUD();
+}
+
+function updateCountdownHUD(seconds) {
+  const displayedSecond = Math.ceil(seconds);
+  if (displayedSecond === lastDisplayedTimerSecond) return;
+  lastDisplayedTimerSecond = displayedSecond;
+  hudTime.textContent = formatTime(displayedSecond);
+  const urgent = displayedSecond <= 15;
+  if (timerIsUrgent !== urgent) {
+    hudTime.classList.toggle("urgent", urgent);
+    timerIsUrgent = urgent;
+  }
 }
 
 function updateLevelProgressHUD() {
@@ -887,8 +909,10 @@ function initLevelPuzzle() {
   levelOverlay.hidden = true;
   nextLevelBtn.textContent = "Next Level \u2192";
   replayLevelBtn.textContent = "Replay";
-  hudTime.textContent = formatTime(timeRemaining);
+  lastDisplayedTimerSecond = null;
+  timerIsUrgent = false;
   hudTime.classList.remove("urgent");
+  updateCountdownHUD(timeRemaining);
   updateHullHUD();
   updateLivesHUD();
   updateComboHUD();
@@ -1058,6 +1082,7 @@ replayLevelBtn.addEventListener("click", () => {
   initLevelPuzzle();
   resetPlayer();
   gameCanvas.focus();
+  scheduleAnimationFrame(true);
 });
 
 function pauseGame() {
@@ -1078,6 +1103,7 @@ function resumeGame() {
   startMusicLoop(selectedLevel - 1);
   playSfx("resume");
   gameCanvas.focus();
+  scheduleAnimationFrame(true);
 }
 
 function restartCurrentLevel() {
@@ -1088,6 +1114,7 @@ function restartCurrentLevel() {
   startMusicLoop(selectedLevel - 1);
   playSfx("click");
   gameCanvas.focus();
+  scheduleAnimationFrame(true);
 }
 
 if (pauseBtn) pauseBtn.addEventListener("click", () => (isPaused ? resumeGame() : pauseGame()));
@@ -1124,6 +1151,7 @@ function showGameScreen() {
   playSfx("start");
   startMusicLoop(selectedLevel - 1);
   gameCanvas.focus();
+  scheduleAnimationFrame(true);
 }
 
 function showStartScreen() {
@@ -1135,6 +1163,8 @@ function showStartScreen() {
   clearKeys();
   gameScreen.classList.remove("active");
   startScreen.classList.add("active");
+  backgroundCanvasDirty = true;
+  scheduleAnimationFrame(true);
 }
 
 startBtn.addEventListener("click", () => {
@@ -1164,6 +1194,7 @@ howToModal.addEventListener("click", (e) => {
 // ============================================
 const bgCanvas = document.getElementById("bgCanvas");
 const bgCtx = bgCanvas.getContext("2d");
+let bgGridPattern = null;
 
 let bgW = 0;
 let bgH = 0;
@@ -1188,6 +1219,8 @@ function resizeBgCanvas() {
   bgCanvas.style.width = `${bgW}px`;
   bgCanvas.style.height = `${bgH}px`;
   bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  bgGridPattern = createBlueprintGridPattern(bgCtx, 48, 0.06);
+  backgroundCanvasDirty = true;
 }
 
 function getCanvasPixelRatio() {
@@ -1229,6 +1262,17 @@ function drawBlueprintGrid(context, w, h, step = 48, alpha = 0.06) {
     context.stroke();
   }
   context.restore();
+}
+
+function createBlueprintGridPattern(context, step, alpha) {
+  const tileSize = step * 4;
+  const tile = document.createElement("canvas");
+  tile.width = tileSize;
+  tile.height = tileSize;
+  const tileContext = tile.getContext("2d");
+  if (!tileContext) return null;
+  drawBlueprintGrid(tileContext, tileSize, tileSize, step, alpha);
+  return context.createPattern(tile, "repeat");
 }
 
 function drawGear(context, cx, cy, radius, teeth, angle, color) {
@@ -1396,9 +1440,13 @@ function drawBgParticles() {
 // ============================================
 const gameCanvas = document.getElementById("gameCanvas");
 const gCtx = gameCanvas.getContext("2d");
+const arenaBackdropCanvas = document.createElement("canvas");
+const arenaBackdropCtx = arenaBackdropCanvas.getContext("2d");
 
 let gW = 800;
 let gH = 500;
+let arenaBackdropKey = "";
+let arenaGridPattern = null;
 
 const keys = new Set();
 const touchVector = { x: 0, y: 0 };
@@ -1951,7 +1999,8 @@ function updateGame(dt) {
         if (b.kind === "hidden") {
           levelScore += 300;
           timeRemaining += 5;
-          hudTime.textContent = formatTime(timeRemaining);
+          lastDisplayedTimerSecond = null;
+          updateCountdownHUD(timeRemaining);
           spawnFloatingText(bx, by - 14, "+300 HIDDEN! +5s", "#c6f9ff");
           playSfx("win");
           emitPulse(bx, by, "#c6f9ff");
@@ -1987,9 +2036,7 @@ function updateGame(dt) {
   if (!levelCompleted && !gameOver && activeNodes.length > 0) {
     levelElapsed += dt;
     timeRemaining = Math.max(0, timeRemaining - dt);
-    hudTime.textContent = formatTime(timeRemaining);
-    const isUrgent = timeRemaining <= 15;
-    hudTime.classList.toggle("urgent", isUrgent);
+    updateCountdownHUD(timeRemaining);
     const wholeSec = Math.ceil(timeRemaining);
     if (wholeSec <= 5 && wholeSec > 0 && wholeSec !== lastWarnSec) {
       lastWarnSec = wholeSec;
@@ -2415,22 +2462,46 @@ function drawArenaMechanisms() {
   }
 }
 
-function drawArenaAtmosphere() {
+function ensureArenaBackdrop() {
+  const dpr = getCanvasPixelRatio();
+  const cacheKey = `${gW}:${gH}:${dpr}:${selectedLevel}`;
+  if (cacheKey === arenaBackdropKey) return;
+
+  arenaBackdropCanvas.width = Math.ceil(gW * dpr);
+  arenaBackdropCanvas.height = Math.ceil(gH * dpr);
+  arenaBackdropCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const theme = ARENA_THEMES[selectedLevel - 1];
-  const background = gCtx.createLinearGradient(0, 0, gW, gH);
+  const background = arenaBackdropCtx.createLinearGradient(0, 0, gW, gH);
   background.addColorStop(0, theme.deep);
   background.addColorStop(0.52, theme.mid);
   background.addColorStop(1, theme.deep);
-  gCtx.fillStyle = background;
-  gCtx.fillRect(0, 0, gW, gH);
+  arenaBackdropCtx.fillStyle = background;
+  arenaBackdropCtx.fillRect(0, 0, gW, gH);
 
   const focusX = gW * (selectedLevel === 1 ? 0.42 : 0.66);
   const focusY = gH * 0.46;
-  const bloom = gCtx.createRadialGradient(focusX, focusY, 8, focusX, focusY, Math.max(gW, gH) * 0.7);
+  const bloom = arenaBackdropCtx.createRadialGradient(
+    focusX,
+    focusY,
+    8,
+    focusX,
+    focusY,
+    Math.max(gW, gH) * 0.7
+  );
   bloom.addColorStop(0, theme.glow);
   bloom.addColorStop(1, "rgba(4, 10, 20, 0)");
-  gCtx.fillStyle = bloom;
-  gCtx.fillRect(0, 0, gW, gH);
+  arenaBackdropCtx.fillStyle = bloom;
+  arenaBackdropCtx.fillRect(0, 0, gW, gH);
+  arenaGridPattern = createBlueprintGridPattern(gCtx, 40, 0.07);
+  arenaBackdropKey = cacheKey;
+}
+
+function drawArenaAtmosphere() {
+  ensureArenaBackdrop();
+  gCtx.drawImage(arenaBackdropCanvas, 0, 0, gW, gH);
+  const theme = ARENA_THEMES[selectedLevel - 1];
+  const focusX = gW * (selectedLevel === 1 ? 0.42 : 0.66);
+  const focusY = gH * 0.46;
 
   gCtx.save();
   gCtx.translate(focusX, focusY);
@@ -2479,7 +2550,10 @@ function drawGame() {
   }
   gCtx.clearRect(-20, -20, gW + 40, gH + 40);
   drawArenaAtmosphere();
-  drawBlueprintGrid(gCtx, gW, gH, 40, 0.07);
+  if (arenaGridPattern) {
+    gCtx.fillStyle = arenaGridPattern;
+    gCtx.fillRect(0, 0, gW, gH);
+  }
   drawArenaMechanisms();
 
   // Subtle anchor radius ring
@@ -2509,15 +2583,24 @@ function drawGame() {
       gCtx.stroke();
       gCtx.shadowBlur = 0;
     }
-    for (let i = 1; i < playerTrail.length; i++) {
-      const ratio = i / playerTrail.length;
-      gCtx.strokeStyle = `rgba(56, 232, 255, ${ratio * 0.78})`;
-      gCtx.lineWidth = 1.5 + ratio * 3;
+      const trailStart = playerTrail[0];
+      const trailEnd = playerTrail[playerTrail.length - 1];
+      const trailGradient = gCtx.createLinearGradient(
+        trailStart.x,
+        trailStart.y,
+        trailEnd.x,
+        trailEnd.y
+      );
+      trailGradient.addColorStop(0, "rgba(56, 232, 255, 0.08)");
+      trailGradient.addColorStop(1, "rgba(56, 232, 255, 0.78)");
+      gCtx.strokeStyle = trailGradient;
+      gCtx.lineWidth = 2.8;
       gCtx.beginPath();
-      gCtx.moveTo(playerTrail[i - 1].x, playerTrail[i - 1].y);
-      gCtx.lineTo(playerTrail[i].x, playerTrail[i].y);
+      gCtx.moveTo(trailStart.x, trailStart.y);
+      for (let i = 1; i < playerTrail.length; i++) {
+        gCtx.lineTo(playerTrail[i].x, playerTrail[i].y);
+      }
       gCtx.stroke();
-    }
     gCtx.restore();
   }
 
@@ -2717,39 +2800,60 @@ function drawGame() {
 // Main Loop
 // ============================================
 window.addEventListener("resize", () => {
-  resizeBgCanvas();
-  if (gameActive) resizeGameCanvas();
+  if (resizeFrameId !== null) cancelAnimationFrame(resizeFrameId);
+  resizeFrameId = requestAnimationFrame(() => {
+    resizeFrameId = null;
+    resizeBgCanvas();
+    if (gameActive) resizeGameCanvas();
+    scheduleAnimationFrame(true);
+  });
 });
 
 resizeBgCanvas();
 
-let lastTime = performance.now();
+function scheduleAnimationFrame(resetClock = false) {
+  if (animationFrameId !== null) return;
+  if (resetClock) lastTime = performance.now();
+  animationFrameId = requestAnimationFrame(animate);
+}
 
 function animate(now) {
+  animationFrameId = null;
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  // Background animation
-  bgCtx.clearRect(0, 0, bgW, bgH);
-  drawBlueprintGrid(bgCtx, bgW, bgH, 48, 0.06);
-  if (backgroundMotionEnabled()) {
-    drawGear(bgCtx, bgW * 0.14, bgH * 0.22, 62, 16, bgTime * 0.18, "rgba(56, 232, 255, 0.14)");
-    drawGear(bgCtx, bgW * 0.87, bgH * 0.78, 86, 20, -bgTime * 0.13, "rgba(245, 185, 66, 0.14)");
-    drawGear(bgCtx, bgW * 0.84, bgH * 0.2, 42, 12, bgTime * 0.26, "rgba(56, 232, 255, 0.1)");
-    if (gameSettings.graphicsQuality === "high") drawBgParticles();
-    if (!gameActive) drawBgPantograph();
-    bgTime += 0.014;
+  const animateBackground = !gameActive && backgroundMotionEnabled();
+  if (animateBackground || backgroundCanvasDirty) {
+    bgCtx.clearRect(0, 0, bgW, bgH);
+    if (bgGridPattern) {
+      bgCtx.fillStyle = bgGridPattern;
+      bgCtx.fillRect(0, 0, bgW, bgH);
+    } else {
+      drawBlueprintGrid(bgCtx, bgW, bgH, 48, 0.06);
+    }
+    if (animateBackground) {
+      drawGear(bgCtx, bgW * 0.14, bgH * 0.22, 62, 16, bgTime * 0.18, "rgba(56, 232, 255, 0.14)");
+      drawGear(bgCtx, bgW * 0.87, bgH * 0.78, 86, 20, -bgTime * 0.13, "rgba(245, 185, 66, 0.14)");
+      drawGear(bgCtx, bgW * 0.84, bgH * 0.2, 42, 12, bgTime * 0.26, "rgba(56, 232, 255, 0.1)");
+      if (gameSettings.graphicsQuality === "high") drawBgParticles();
+      drawBgPantograph();
+      bgTime += 0.014;
+    }
+    backgroundCanvasDirty = false;
   }
 
-  // Active Phase 2-8 game update & draw
-  if (gameActive) {
-    if (!isPaused) {
-      updateGame(dt);
-    }
+  if (gameActive && !isPaused && !levelCompleted && !gameOver) {
+    updateGame(dt);
     drawGame();
   }
 
-  requestAnimationFrame(animate);
+  if (
+    backgroundCanvasDirty ||
+    (gameActive && !isPaused && !levelCompleted && !gameOver) ||
+    (!gameActive && backgroundMotionEnabled())
+  ) {
+    scheduleAnimationFrame();
+  }
 }
 
-requestAnimationFrame(animate);
+scheduleAnimationFrame();
