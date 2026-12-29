@@ -220,6 +220,9 @@
   // Phase 8: Collectible coins along the track with collection animations
   let activeCoins = [];
   let coinsCollected = 0;
+  // Phase 13: Special Level 2 bonus collectibles & bonus points
+  let activeBonus = [];
+  let bonusPoints = 0;
 
   // Phase 3: Controllable player racer state
   const keys = Object.create(null);
@@ -308,7 +311,16 @@
         value: 50,
         phase: i * 0.9
       });
-      // Place 2 shiny coins at 25% and 75% along each track segment
+      // Phase 13: Special bonus collectibles (placed in Level 2 reward spots)
+    activeBonus = [];
+    bonusPoints = 0;
+    if (levelIndex === 1) {
+      activeBonus.push(
+        { x: 645, y: 205, collected: false, anim: 0, value: 200, phase: 0.2 },
+        { x: 765, y: 375, collected: false, anim: 0, value: 200, phase: 1.4 },
+        { x: 925, y: 295, collected: false, anim: 0, value: 200, phase: 2.6 }
+      );
+    }
       [0.25, 0.75].forEach((t, j) => {
         activeCoins.push({
           x: a.x + (b.x - a.x) * t,
@@ -742,6 +754,34 @@
       }
     }
 
+    // Phase 13: Special bonus collectible detection & celebration
+    for (const bonus of activeBonus) {
+      if (bonus.collected) {
+        if (bonus.anim < 1) bonus.anim = Math.min(1, bonus.anim + dt * 2.2);
+        continue;
+      }
+      if (dist(player.x, player.y, bonus.x, bonus.y) <= player.radius + 17) {
+        bonus.collected = true;
+        bonus.anim = 0.01;
+        bonusPoints += bonus.value;
+        levelScore += bonus.value;
+        spawnParticles(bonus.x, bonus.y, "#c77dff", 20);
+        spawnParticles(bonus.x, bonus.y, "#ffe066", 12);
+        popups.push({
+          x: bonus.x,
+          y: bonus.y - 16,
+          text: `+${bonus.value} BONUS!`,
+          color: "#d99bff",
+          life: 1.15,
+          maxLife: 1.15
+        });
+        playTone(660, 0.08, "triangle", 0.09);
+        setTimeout(() => playTone(880, 0.1, "triangle", 0.09), 65);
+        setTimeout(() => playTone(1174.66, 0.16, "sine", 0.09), 130);
+        updateHUD();
+      }
+    }
+
     // Check active checkpoint collision using player position
     const cp = level.checkpoints[nextCheckpoint];
     if (cp && dist(player.x, player.y, cp.x, cp.y) <= level.hitRadius + player.radius * 0.7) {
@@ -779,9 +819,11 @@
           document.getElementById("complete-total-score").textContent = Math.round(score);
           const elCoins = document.getElementById("complete-coins");
           const elGears = document.getElementById("complete-gears");
+          const elBonus = document.getElementById("complete-bonus");
           const elRank = document.getElementById("complete-rank");
           if (elCoins) elCoins.textContent = `${coinsCollected} / ${activeCoins.length}`;
           if (elGears) elGears.textContent = `${itemsCollected} / ${activeItems.length}`;
+          if (elBonus) elBonus.textContent = `+${bonusPoints}`;
           if (elRank) elRank.textContent = rank;
           showOverlay(overlayLevelComplete);
         } else {
@@ -1691,6 +1733,43 @@
     }
   }
 
+  function drawBonusItems() {
+    for (const b of activeBonus) {
+      if (b.collected && b.anim >= 1) continue;
+      const t = b.anim;
+      const bob = b.collected ? -t * 42 : Math.sin(clock * 3.8 + b.phase) * 5;
+      const alpha = b.collected ? Math.max(0, 1 - t) : 1;
+      const scale = b.collected ? 1 + t * 0.85 : 1 + Math.sin(clock * 5 + b.phase) * 0.08;
+      const by = b.y + bob;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(b.x, by);
+      ctx.rotate(clock * (b.collected ? 8 : 1.8) + b.phase);
+      ctx.scale(scale, scale);
+
+      // Glowing magenta diamond crystal star
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * Math.PI) / 4;
+        const r = i % 2 === 0 ? 15 : 7;
+        const px = Math.cos(ang) * r;
+        const py = Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#c77dff";
+      ctx.shadowColor = "#d99bff";
+      ctx.shadowBlur = 18;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#fff0ff";
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function drawPopups() {
     for (const pop of popups) {
       ctx.save();
@@ -1718,6 +1797,7 @@
     drawBlueprintPath(level);
     drawCoins();
     drawItems();
+    drawBonusItems();
     drawHazards(level);
     drawBarriers(level);
     drawTrail();
