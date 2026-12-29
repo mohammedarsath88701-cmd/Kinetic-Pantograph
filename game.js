@@ -729,10 +729,19 @@
 
         if (levelIndex + 1 < LEVELS.length) {
           state = "levelComplete";
+          const rank = lives === 3 && levelTime < 18 ? "S" : lives >= 2 ? "A" : "B";
+          spawnParticles(cp.x, cp.y, "#3ee39b", 28);
+          spawnParticles(cp.x, cp.y, "#ffe066", 22);
           document.getElementById("complete-title").textContent = `Level ${levelIndex + 1} Complete!`;
           document.getElementById("complete-time").textContent = `${levelTime.toFixed(1)}s`;
           document.getElementById("complete-level-score").textContent = Math.round(levelScore);
           document.getElementById("complete-total-score").textContent = Math.round(score);
+          const elCoins = document.getElementById("complete-coins");
+          const elGears = document.getElementById("complete-gears");
+          const elRank = document.getElementById("complete-rank");
+          if (elCoins) elCoins.textContent = `${coinsCollected} / ${activeCoins.length}`;
+          if (elGears) elGears.textContent = `${itemsCollected} / ${activeItems.length}`;
+          if (elRank) elRank.textContent = rank;
           showOverlay(overlayLevelComplete);
         } else {
           state = "phaseComplete";
@@ -1065,17 +1074,76 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Start & Finish checkered markers
+    // Directional chevron arrows along the track
+    ctx.strokeStyle = "rgba(56, 214, 255, 0.45)";
+    ctx.lineWidth = 2.5;
+    for (let i = 0; i < cps.length - 1; i++) {
+      const a = cps[i];
+      const b = cps[i + 1];
+      const mx = (a.x + b.x) * 0.5;
+      const my = (a.y + b.y) * 0.5;
+      const ang = Math.atan2(b.y - a.y, b.x - a.x);
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(-6, -8);
+      ctx.lineTo(4, 0);
+      ctx.lineTo(-6, 8);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Clear Start Gate & Checkered Finish Line Gate
     const start = cps[0];
     const finish = cps[cps.length - 1];
+    const prev = cps[cps.length - 2];
+    const finAng = Math.atan2(finish.y - prev.y, finish.x - prev.x);
+
+    // Checkered finish strip perpendicular to track
+    ctx.save();
+    ctx.translate(finish.x, finish.y);
+    ctx.rotate(finAng + Math.PI / 2);
+    const cols = 8;
+    const rows = 2;
+    const sq = 7;
+    const stripW = cols * sq;
+    const stripH = rows * sq;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? "#ffffff" : "#10161e";
+        ctx.fillRect(-stripW / 2 + c * sq, -stripH / 2 + r * sq, sq, sq);
+      }
+    }
+    ctx.strokeStyle = "#f5b942";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-stripW / 2, -stripH / 2, stripW, stripH);
+
+    // Gantry posts at each side of the finish line
+    [-stripW / 2 - 4, stripW / 2 + 4].forEach((px) => {
+      ctx.beginPath();
+      ctx.arc(px, 0, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#f5b942";
+      ctx.shadowColor = "#f5b942";
+      ctx.shadowBlur = 10;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    });
+    ctx.restore();
+
+    // Start & Finish labels
     [
       { pt: start, label: "START", color: "#3ee39b" },
       { pt: finish, label: "FINISH", color: "#f5b942" }
     ].forEach(({ pt, label, color }) => {
+      ctx.fillStyle = "rgba(8, 20, 34, 0.78)";
+      ctx.beginPath();
+      ctx.roundRect(pt.x - 28, pt.y - 49, 56, 17, 5);
+      ctx.fill();
       ctx.fillStyle = color;
-      ctx.font = "700 10px Segoe UI, sans-serif";
+      ctx.font = "800 10px Segoe UI, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(label, pt.x, pt.y - 38);
+      ctx.fillText(label, pt.x, pt.y - 37);
     });
 
     ctx.restore();
