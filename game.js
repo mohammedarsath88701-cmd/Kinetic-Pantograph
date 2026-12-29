@@ -929,8 +929,20 @@
           showOverlay(overlayLevelComplete);
         } else {
           state = "phaseComplete";
+          const finalRank = score >= 4500 ? "S+" : score >= 3200 ? "S" : score >= 2200 ? "A" : "B";
+          spawnParticles(cp.x, cp.y, "#3ee39b", 32);
+          spawnParticles(cp.x, cp.y, "#ffe066", 28);
+          spawnParticles(cp.x, cp.y, "#00f5d4", 24);
           document.getElementById("final-time").textContent = `${totalTime.toFixed(1)}s`;
           document.getElementById("final-score").textContent = Math.round(score);
+          const elFRank = document.getElementById("final-rank");
+          const elFCoins = document.getElementById("final-coins");
+          const elFGears = document.getElementById("final-gears");
+          const elFSecrets = document.getElementById("final-secrets");
+          if (elFRank) elFRank.textContent = finalRank;
+          if (elFCoins) elFCoins.textContent = `${coinsCollected} / ${activeCoins.length}`;
+          if (elFGears) elFGears.textContent = `${itemsCollected} / ${activeItems.length}`;
+          if (elFSecrets) elFSecrets.textContent = `${secretsFound} / ${activeSecrets.length}`;
           showOverlay(overlayPhaseComplete);
         }
       }
