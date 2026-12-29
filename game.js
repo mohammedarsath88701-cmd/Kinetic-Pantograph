@@ -27,6 +27,12 @@
   const btnRetry = document.getElementById("btn-retry");
   const btnReset = document.getElementById("btn-reset");
   const btnSound = document.getElementById("btn-sound");
+  const overlaySettings = document.getElementById("overlay-settings");
+  const btnSettings = document.getElementById("btn-settings");
+  const btnExit = document.getElementById("btn-exit");
+  const btnSettingsClose = document.getElementById("btn-settings-close");
+  const btnSettingsAudio = document.getElementById("btn-settings-audio");
+  const btnSettingsResetProgress = document.getElementById("btn-settings-reset-progress");
 
   // Audio synth (no external files)
   let audioCtx = null;
@@ -596,10 +602,50 @@
 
   btnSound.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
-    btnSound.textContent = soundEnabled ? "Audio: On" : "Audio: Off";
+    const label = soundEnabled ? "Audio: On" : "Audio: Off";
+    btnSound.textContent = label;
+    if (btnSettingsAudio) btnSettingsAudio.textContent = label;
     if (soundEnabled) startBGM();
     else stopBGM();
   });
+
+  if (btnSettings) {
+    btnSettings.addEventListener("click", () => {
+      if (btnSettingsAudio) btnSettingsAudio.textContent = soundEnabled ? "Audio: On" : "Audio: Off";
+      overlayStart.classList.add("hidden");
+      overlaySettings.classList.remove("hidden");
+    });
+  }
+  if (btnSettingsClose) {
+    btnSettingsClose.addEventListener("click", () => {
+      overlaySettings.classList.add("hidden");
+      overlayStart.classList.remove("hidden");
+    });
+  }
+  if (btnSettingsAudio) {
+    btnSettingsAudio.addEventListener("click", () => btnSound.click());
+  }
+  if (btnSettingsResetProgress) {
+    btnSettingsResetProgress.addEventListener("click", () => {
+      unlockedLevel = 0;
+      selectedStartLevel = 0;
+      try {
+        localStorage.removeItem("kp_unlocked_level");
+      } catch (_) {}
+      refreshLevelSelectUI();
+      loadLevel(0, false);
+      btnSettingsResetProgress.textContent = "Progress Reset ✓";
+      setTimeout(() => (btnSettingsResetProgress.textContent = "Reset Progress"), 1400);
+    });
+  }
+  if (btnExit) {
+    btnExit.addEventListener("click", () => {
+      stopBGM();
+      state = "start";
+      hintBar.textContent = "Thanks for playing Kinetic Pantograph! Click Play whenever you're ready.";
+      try { window.close(); } catch (_) {}
+    });
+  }
 
   // Update simulation
   function update(dt) {
