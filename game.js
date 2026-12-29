@@ -72,11 +72,14 @@
         { x: 945, y: 315 },
         { x: 985, y: 230 }
       ],
-      hazards: []
+      hazards: [],
+      barriers: [
+        { x: 640, y: 270, w: 68, h: 18, ampX: 0, ampY: 58, speed: 1.9, phase: 0 }
+      ]
     },
     {
       name: "Precision Arch",
-      hint: "Level 2: Steer around the red hazard bumpers to complete the upper & lower arch.",
+      hint: "Level 2: Steer around hazard bumpers and time your pass through the moving barriers.",
       anchor: { x: 100, y: 320 },
       scale: 1.85,
       hitRadius: 26,
@@ -94,11 +97,15 @@
       hazards: [
         { x: 685, y: 285, r: 34, ampY: 0, speed: 0, phase: 0 },
         { x: 615, y: 410, r: 28, ampY: 0, speed: 0, phase: 0 }
+      ],
+      barriers: [
+        { x: 515, y: 255, w: 72, h: 18, ampX: 46, ampY: 0, speed: 2.1, phase: 0.3 },
+        { x: 835, y: 250, w: 72, h: 18, ampX: 46, ampY: 0, speed: 2.4, phase: 1.7 }
       ]
     },
     {
       name: "Kinetic Gear",
-      hint: "Level 3: Watch the oscillating bumper! Clear the diamond-star blueprint.",
+      hint: "Level 3: Master challenge! Avoid oscillating bumpers and sweeping gate barriers.",
       anchor: { x: 95, y: 310 },
       scale: 1.95,
       hitRadius: 24,
@@ -118,6 +125,11 @@
         { x: 625, y: 245, r: 26, ampY: 0, speed: 0, phase: 0 },
         { x: 765, y: 375, r: 26, ampY: 0, speed: 0, phase: 0 },
         { x: 695, y: 210, r: 24, ampY: 38, speed: 2.2, phase: 0.4 }
+      ],
+      barriers: [
+        { x: 510, y: 245, w: 66, h: 18, ampX: 44, ampY: 0, speed: 2.5, phase: 0 },
+        { x: 880, y: 380, w: 66, h: 18, ampX: 44, ampY: 0, speed: 2.7, phase: 1.4 },
+        { x: 695, y: 380, w: 20, h: 74, ampX: 0, ampY: 48, speed: 2.8, phase: 0.8 }
       ]
     }
   ];
@@ -229,6 +241,46 @@
     player.angle = 0;
 
     hintBar.textContent = level.hint;
+    // Phase 5: Moving barrier obstacle collision detection (circle vs AABB)
+    const barriers = level.barriers || [];
+    for (const b of barriers) {
+      const bx = b.x + Math.sin(clock * b.speed + b.phase) * (b.ampX || 0);
+      const by = b.y + Math.sin(clock * b.speed + b.phase) * (b.ampY || 0);
+      const halfW = b.w * 0.5;
+      const halfH = b.h * 0.5;
+      const closestX = clamp(player.x, bx - halfW, bx + halfW);
+      const closestY = clamp(player.y, by - halfH, by + halfH);
+      const dx = player.x - closestX;
+      const dy = player.y - closestY;
+      const d = Math.hypot(dx, dy);
+
+      if (d < player.radius) {
+        const nx = d > 0.001 ? dx / d : 0;
+        const ny = d > 0.001 ? dy / d : -1;
+        player.x = closestX + nx * player.radius;
+        player.y = closestY + ny * player.radius;
+        pen.x = player.x;
+        pen.y = player.y;
+        player.vx = nx * 260;
+        player.vy = ny * 260;
+
+        if (invulnTimer <= 0) {
+          lives -= 1;
+          invulnTimer = 1.05;
+          shakeTime = 0.32;
+          spawnParticles(closestX, closestY, "#ffb838", 20);
+          playTone(150, 0.2, "sawtooth", 0.11);
+
+          if (lives <= 0) {
+            state = "fail";
+            isDragging = false;
+            showOverlay(overlayFail);
+          }
+          break;
+        }
+      }
+    }
+
     updateHUD();
   }
 
@@ -521,6 +573,46 @@
           shakeTime = 0.28;
           spawnParticles(player.x, player.y, "#ff5468", 18);
           playTone(170, 0.18, "sawtooth", 0.1);
+
+          if (lives <= 0) {
+            state = "fail";
+            isDragging = false;
+            showOverlay(overlayFail);
+          }
+          break;
+        }
+      }
+    }
+
+    // Phase 5: Moving barrier obstacle collision detection (circle vs AABB)
+    const barriers = level.barriers || [];
+    for (const b of barriers) {
+      const bx = b.x + Math.sin(clock * b.speed + b.phase) * (b.ampX || 0);
+      const by = b.y + Math.sin(clock * b.speed + b.phase) * (b.ampY || 0);
+      const halfW = b.w * 0.5;
+      const halfH = b.h * 0.5;
+      const closestX = clamp(player.x, bx - halfW, bx + halfW);
+      const closestY = clamp(player.y, by - halfH, by + halfH);
+      const dx = player.x - closestX;
+      const dy = player.y - closestY;
+      const d = Math.hypot(dx, dy);
+
+      if (d < player.radius) {
+        const nx = d > 0.001 ? dx / d : 0;
+        const ny = d > 0.001 ? dy / d : -1;
+        player.x = closestX + nx * player.radius;
+        player.y = closestY + ny * player.radius;
+        pen.x = player.x;
+        pen.y = player.y;
+        player.vx = nx * 260;
+        player.vy = ny * 260;
+
+        if (invulnTimer <= 0) {
+          lives -= 1;
+          invulnTimer = 1.05;
+          shakeTime = 0.32;
+          spawnParticles(closestX, closestY, "#ffb838", 20);
+          playTone(150, 0.2, "sawtooth", 0.11);
 
           if (lives <= 0) {
             state = "fail";
@@ -878,6 +970,60 @@
     }
   }
 
+  function drawBarriers(level) {
+    const barriers = level.barriers || [];
+    for (const b of barriers) {
+      const bx = b.x + Math.sin(clock * b.speed + b.phase) * (b.ampX || 0);
+      const by = b.y + Math.sin(clock * b.speed + b.phase) * (b.ampY || 0);
+
+      // Draw faint rail guide showing the barrier's travel path
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 184, 56, 0.22)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath();
+      ctx.moveTo(b.x - (b.ampX || 0), b.y - (b.ampY || 0));
+      ctx.lineTo(b.x + (b.ampX || 0), b.y + (b.ampY || 0));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+      ctx.beginPath();
+      ctx.roundRect(bx - b.w / 2, by - b.h / 2 + 4, b.w, b.h, 5);
+      ctx.fill();
+
+      // Barrier body with hazard stripes
+      ctx.beginPath();
+      ctx.roundRect(bx - b.w / 2, by - b.h / 2, b.w, b.h, 5);
+      ctx.fillStyle = "#ff9f2e";
+      ctx.fill();
+      ctx.clip();
+
+      ctx.fillStyle = "#1b2028";
+      const stripeW = 12;
+      for (let sx = -b.w; sx < b.w + b.h; sx += stripeW * 2) {
+        ctx.beginPath();
+        ctx.moveTo(bx + sx, by - b.h);
+        ctx.lineTo(bx + sx + stripeW, by - b.h);
+        ctx.lineTo(bx + sx - b.h + stripeW, by + b.h);
+        ctx.lineTo(bx + sx - b.h, by + b.h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Glowing warning border & end beacons
+      ctx.save();
+      ctx.strokeStyle = "#ff5468";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(bx - b.w / 2, by - b.h / 2, b.w, b.h, 5);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function drawTrail() {
     if (trail.length < 2) return;
     ctx.save();
@@ -1172,6 +1318,7 @@
     drawRacingTrack(level);
     drawBlueprintPath(level);
     drawHazards(level);
+    drawBarriers(level);
     drawTrail();
     drawPantograph(level);
     drawPlayer();
