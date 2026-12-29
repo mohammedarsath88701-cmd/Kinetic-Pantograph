@@ -130,29 +130,32 @@
       ]
     },
     {
-      name: "Precision Arch",
-      hint: "Level 2: Steer around hazard bumpers and time your pass through the moving barriers.",
+      name: "Wind Chicane",
+      hint: "Level 2: New chicane track! Dodge oscillating bumpers and faster moving barriers.",
       anchor: { x: 100, y: 320 },
       scale: 1.85,
-      hitRadius: 26,
+      hitRadius: 25,
       checkpoints: [
-        { x: 430, y: 455 },
-        { x: 485, y: 325 },
-        { x: 565, y: 190 },
-        { x: 680, y: 145 },
-        { x: 795, y: 190 },
-        { x: 880, y: 300 },
-        { x: 950, y: 430 },
-        { x: 840, y: 495 },
-        { x: 685, y: 475 }
+        { x: 430, y: 485 },
+        { x: 495, y: 345 },
+        { x: 545, y: 175 },
+        { x: 650, y: 145 },
+        { x: 705, y: 315 },
+        { x: 790, y: 180 },
+        { x: 915, y: 215 },
+        { x: 955, y: 385 },
+        { x: 860, y: 495 },
+        { x: 720, y: 470 }
       ],
       hazards: [
-        { x: 685, y: 285, r: 34, ampY: 0, speed: 0, phase: 0 },
-        { x: 615, y: 410, r: 28, ampY: 0, speed: 0, phase: 0 }
+        { x: 600, y: 270, r: 30, ampY: 0, speed: 0, phase: 0 },
+        { x: 830, y: 330, r: 28, ampY: 36, speed: 2.3, phase: 0.6 },
+        { x: 635, y: 435, r: 26, ampY: 0, speed: 0, phase: 0 }
       ],
       barriers: [
-        { x: 515, y: 255, w: 72, h: 18, ampX: 46, ampY: 0, speed: 2.1, phase: 0.3 },
-        { x: 835, y: 250, w: 72, h: 18, ampX: 46, ampY: 0, speed: 2.4, phase: 1.7 }
+        { x: 520, y: 255, w: 74, h: 18, ampX: 48, ampY: 0, speed: 2.5, phase: 0.2 },
+        { x: 745, y: 245, w: 72, h: 18, ampX: 0, ampY: 52, speed: 2.7, phase: 1.1 },
+        { x: 905, y: 440, w: 70, h: 18, ampX: 42, ampY: 0, speed: 2.9, phase: 2.0 }
       ]
     },
     {
@@ -474,9 +477,38 @@
     keys[e.code] = false;
   });
 
+  // Phase 11: Level unlocking state (Level 2 unlocks after completing Level 1)
+  let unlockedLevel = 0;
+  let selectedStartLevel = 0;
+  try {
+    const saved = parseInt(localStorage.getItem("kp_unlocked_level") || "0", 10);
+    if (!Number.isNaN(saved)) unlockedLevel = clamp(saved, 0, LEVELS.length - 1);
+  } catch (_) {}
+
+  function refreshLevelSelectUI() {
+    document.querySelectorAll(".lvl-pill").forEach((btn) => {
+      const idx = parseInt(btn.dataset.level, 10);
+      const locked = idx > unlockedLevel;
+      btn.disabled = locked;
+      btn.classList.toggle("locked", locked);
+      btn.classList.toggle("active", idx === selectedStartLevel);
+      btn.textContent = locked ? `🔒 Level ${idx + 1}` : `Level ${idx + 1}`;
+    });
+  }
+
+  document.querySelectorAll(".lvl-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = parseInt(btn.dataset.level, 10);
+      if (idx > unlockedLevel) return;
+      selectedStartLevel = idx;
+      refreshLevelSelectUI();
+      loadLevel(idx, false);
+    });
+  });
+
   // Buttons
   btnStart.addEventListener("click", () => {
-    loadLevel(0, false);
+    loadLevel(selectedStartLevel, false);
     state = "playing";
     showOverlay(null);
     playTone(520, 0.12, "triangle", 0.08);
@@ -728,6 +760,13 @@
         setTimeout(() => playTone(980, 0.18, "sine", 0.09), 90);
 
         if (levelIndex + 1 < LEVELS.length) {
+          if (levelIndex + 1 > unlockedLevel) {
+            unlockedLevel = levelIndex + 1;
+            try {
+              localStorage.setItem("kp_unlocked_level", String(unlockedLevel));
+            } catch (_) {}
+            refreshLevelSelectUI();
+          }
           state = "levelComplete";
           const rank = lives === 3 && levelTime < 18 ? "S" : lives >= 2 ? "A" : "B";
           spawnParticles(cp.x, cp.y, "#3ee39b", 28);
@@ -1724,6 +1763,7 @@
     requestAnimationFrame(loop);
   }
 
+  refreshLevelSelectUI();
   loadLevel(0, false);
   requestAnimationFrame(loop);
 })();
