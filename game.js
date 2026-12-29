@@ -164,12 +164,17 @@
     y: 360,
     vx: 0,
     vy: 0,
+    z: 0,
+    vz: 0,
+    runCycle: 0,
+    squash: 1,
     angle: 0,
     radius: 17,
-    accel: 920,
-    maxSpeed: 310,
-    friction: 0.88
+    accel: 980,
+    maxSpeed: 325,
+    friction: 0.87
   };
+  let dustTimer = 0;
 
   function clamp(val, min, max) {
     return Math.max(min, Math.min(max, val));
@@ -241,9 +246,9 @@
     player.angle = 0;
 
     hintBar.textContent = level.hint;
-    // Phase 5: Moving barrier obstacle collision detection (circle vs AABB)
+    // Phase 5: Moving barrier obstacle collision detection (circle vs AABB; jump over when airborne)
     const barriers = level.barriers || [];
-    for (const b of barriers) {
+    if (player.z <= 14) for (const b of barriers) {
       const bx = b.x + Math.sin(clock * b.speed + b.phase) * (b.ampX || 0);
       const by = b.y + Math.sin(clock * b.speed + b.phase) * (b.ampY || 0);
       const halfW = b.w * 0.5;
@@ -365,10 +370,16 @@
     isDragging = false;
   });
 
-  // Keyboard controls (WASD / Arrow keys) for smooth player movement
+  // Keyboard controls (WASD / Arrow keys + Space to Jump) for smooth player movement
   window.addEventListener("keydown", (e) => {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
       e.preventDefault();
+    }
+    if (e.code === "Space" && state === "playing" && player.z <= 0.1) {
+      player.vz = 330;
+      player.squash = 1.24;
+      spawnParticles(player.x, player.y + 8, "#38d6ff", 10);
+      playTone(340, 0.11, "triangle", 0.08);
     }
     keys[e.code] = true;
   });
@@ -516,6 +527,37 @@
       handle.y = clamp(synced.y, 70, H - 70);
     }
 
+    // Phase 6: Jump gravity, running cycle, squash-and-stretch & movement dust
+    if (player.z > 0 || player.vz > 0) {
+      player.vz -= 820 * dt;
+      player.z += player.vz * dt;
+      if (player.z <= 0) {
+        player.z = 0;
+        player.vz = 0;
+        player.squash = 0.78;
+        spawnParticles(player.x, player.y + 8, "#e8f4ff", 10);
+        playTone(210, 0.07, "sine", 0.06);
+      }
+    }
+    player.squash += (1 - player.squash) * Math.min(1, dt * 12);
+
+    const curSpeed = Math.hypot(player.vx, player.vy);
+    player.runCycle += curSpeed * dt * 0.085;
+    dustTimer -= dt;
+    if (curSpeed > 110 && player.z <= 2 && dustTimer <= 0) {
+      dustTimer = 0.08;
+      particles.push({
+        x: player.x - Math.cos(player.angle) * 14 + (Math.random() - 0.5) * 6,
+        y: player.y - Math.sin(player.angle) * 14 + (Math.random() - 0.5) * 6,
+        vx: -player.vx * 0.15 + (Math.random() - 0.5) * 20,
+        vy: -player.vy * 0.15 + (Math.random() - 0.5) * 20,
+        life: 0.28,
+        maxLife: 0.28,
+        color: "#a8dcf5",
+        r: 3.5 + Math.random() * 2.5
+      });
+    }
+
     // Check active checkpoint collision using player position
     const cp = level.checkpoints[nextCheckpoint];
     if (cp && dist(player.x, player.y, cp.x, cp.y) <= level.hitRadius + player.radius * 0.7) {
@@ -551,8 +593,8 @@
       }
     }
 
-    // Check hazard collisions (solid bounce + integrity hit)
-    for (const h of level.hazards) {
+    // Check hazard collisions (solid bounce + integrity hit; jump over when airborne)
+    if (player.z <= 14) for (const h of level.hazards) {
       const hy = h.y + Math.sin(clock * h.speed + h.phase) * h.ampY;
       const minDist = h.r + player.radius;
       const d = dist(player.x, player.y, h.x, hy);
@@ -584,9 +626,9 @@
       }
     }
 
-    // Phase 5: Moving barrier obstacle collision detection (circle vs AABB)
+    // Phase 5: Moving barrier obstacle collision detection (circle vs AABB; jump over when airborne)
     const barriers = level.barriers || [];
-    for (const b of barriers) {
+    if (player.z <= 14) for (const b of barriers) {
       const bx = b.x + Math.sin(clock * b.speed + b.phase) * (b.ampX || 0);
       const by = b.y + Math.sin(clock * b.speed + b.phase) * (b.ampY || 0);
       const halfW = b.w * 0.5;
@@ -1231,38 +1273,48 @@
   function drawPlayer() {
     const blink = invulnTimer > 0 && Math.floor(clock * 16) % 2 === 0;
     const spd = Math.hypot(player.vx, player.vy);
+    const airborne = player.z > 1;
+    const altScale = 1 + player.z * 0.008;
+    const runBob = airborne ? 0 : Math.sin(player.runCycle * 2) * Math.min(2.5, spd * 0.01);
+    const stretchX = player.squash * altScale;
+    const stretchY = (1 / Math.sqrt(Math.max(0.5, player.squash))) * altScale;
 
     ctx.save();
     ctx.translate(player.x, player.y);
-    ctx.rotate(player.angle);
 
-    // Thruster wind-jet glow when moving
-    if (spd > 25) {
-      const jet = Math.min(18, spd * 0.06) + Math.sin(clock * 40) * 3;
+    // Ground shadow (expands & softens as player jumps higher)
+    ctx.fillStyle = `rgba(0, 0, 0, ${Math.max(0.14, 0.4 - player.z * 0.005)})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 19 + player.z * 0.15, 11 + player.z * 0.08, player.angle, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Lift player visually when jumping
+    ctx.translate(0, -player.z + runBob);
+    ctx.rotate(player.angle);
+    ctx.scale(stretchX, stretchY);
+
+    // Animated wind-jet thruster when moving or jumping
+    if (spd > 25 || airborne) {
+      const jet = Math.min(22, spd * 0.07 + (airborne ? 10 : 0)) + Math.sin(clock * 42) * 3;
       ctx.beginPath();
-      ctx.moveTo(-14, -5);
+      ctx.moveTo(-14, -6);
       ctx.lineTo(-14 - jet, 0);
-      ctx.lineTo(-14, 5);
+      ctx.lineTo(-14, 6);
       ctx.closePath();
-      ctx.fillStyle = "rgba(56, 214, 255, 0.72)";
+      ctx.fillStyle = airborne ? "rgba(62, 227, 155, 0.85)" : "rgba(56, 214, 255, 0.78)";
       ctx.fill();
     }
 
-    // Drop shadow
-    ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
-    ctx.beginPath();
-    ctx.ellipse(0, 5, 19, 13, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Wheels
+    // Animated running/spinning wheels
+    const wheelSlide = Math.sin(player.runCycle) * (airborne ? 1.5 : Math.min(3, spd * 0.012));
     ctx.fillStyle = "#0e1824";
     ctx.strokeStyle = "#8ab4dc";
     ctx.lineWidth = 1.5;
     [
-      { x: -10, y: -12 },
-      { x: 9, y: -11 },
-      { x: -10, y: 12 },
-      { x: 9, y: 11 }
+      { x: -10 + wheelSlide, y: -12 },
+      { x: 9 - wheelSlide, y: -11 },
+      { x: -10 - wheelSlide, y: 12 },
+      { x: 9 + wheelSlide, y: 11 }
     ].forEach((w) => {
       ctx.beginPath();
       ctx.roundRect(w.x - 5, w.y - 3, 10, 6, 2);
@@ -1279,9 +1331,9 @@
     ctx.lineTo(-15, 9);
     ctx.lineTo(6, 11);
     ctx.closePath();
-    ctx.fillStyle = blink ? "#ff5468" : "#f5b942";
-    ctx.shadowColor = blink ? "#ff5468" : "#38d6ff";
-    ctx.shadowBlur = 12;
+    ctx.fillStyle = blink ? "#ff5468" : airborne ? "#3ee39b" : "#f5b942";
+    ctx.shadowColor = blink ? "#ff5468" : airborne ? "#3ee39b" : "#38d6ff";
+    ctx.shadowBlur = airborne ? 18 : 12;
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = "#fff5d6";
