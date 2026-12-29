@@ -618,6 +618,43 @@
     keys[e.code] = false;
   });
 
+  // Mobile touch controls (D-pad + Jump button)
+  document.querySelectorAll(".touch-btn[data-key]").forEach((btn) => {
+    const code = btn.dataset.key;
+    const press = (e) => {
+      e.preventDefault();
+      keys[code] = true;
+      btn.classList.add("pressed");
+    };
+    const release = (e) => {
+      e.preventDefault();
+      keys[code] = false;
+      btn.classList.remove("pressed");
+    };
+    btn.addEventListener("pointerdown", press);
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointerleave", release);
+    btn.addEventListener("pointercancel", release);
+  });
+
+  const btnTouchJump = document.getElementById("btn-touch-jump");
+  if (btnTouchJump) {
+    btnTouchJump.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      btnTouchJump.classList.add("pressed");
+      if (state === "playing" && player.z <= 0.1) {
+        player.vz = 330;
+        player.squash = 1.24;
+        spawnParticles(player.x, player.y + 8, "#38d6ff", 10);
+        playTone(340, 0.11, "triangle", 0.08);
+      }
+    });
+    const releaseJump = () => btnTouchJump.classList.remove("pressed");
+    btnTouchJump.addEventListener("pointerup", releaseJump);
+    btnTouchJump.addEventListener("pointerleave", releaseJump);
+    btnTouchJump.addEventListener("pointercancel", releaseJump);
+  }
+
   // Phase 11: Level unlocking state (Level 2 unlocks after completing Level 1)
   let unlockedLevel = 0;
   let selectedStartLevel = 0;

@@ -176,6 +176,17 @@
     <footer class="hint-bar" id="hint-bar">
       WASD / Arrow Keys to run &amp; steer • Press Space to jump over barriers • Or drag the brass handle.
     </footer>
+
+    <!-- Mobile Touch Controls -->
+    <div class="touch-controls" id="touch-controls" aria-label="Touch controls">
+      <div class="dpad">
+        <button class="touch-btn up" data-key="ArrowUp" aria-label="Move Up">▲</button>
+        <button class="touch-btn left" data-key="ArrowLeft" aria-label="Move Left">◀</button>
+        <button class="touch-btn down" data-key="ArrowDown" aria-label="Move Down">▼</button>
+        <button class="touch-btn right" data-key="ArrowRight" aria-label="Move Right">▶</button>
+      </div>
+      <button class="touch-btn jump-btn" id="btn-touch-jump" aria-label="Jump">JUMP</button>
+    </div>
   </div>
 
   <script src="game.js"></script>
