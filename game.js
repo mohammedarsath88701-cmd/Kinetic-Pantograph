@@ -141,6 +141,20 @@
   let trail = [];
   let particles = [];
 
+  // Phase 3: Controllable player racer state
+  const keys = Object.create(null);
+  const player = {
+    x: 420,
+    y: 360,
+    vx: 0,
+    vy: 0,
+    angle: 0,
+    radius: 17,
+    accel: 920,
+    maxSpeed: 310,
+    friction: 0.88
+  };
+
   function clamp(val, min, max) {
     return Math.max(min, Math.min(max, val));
   }
@@ -198,12 +212,17 @@
       totalTime = 0;
     }
 
-    // Place handle so pen starts slightly left of the first checkpoint
+    // Place handle & player so the racer starts clearly near the first checkpoint
     const first = level.checkpoints[0];
     const startHandle = computeHandleFromPen(first.x - 55, first.y, level);
     handle.x = clamp(startHandle.x, 150, 560);
     handle.y = clamp(startHandle.y, 120, H - 120);
     pen = computePen(handle.x, handle.y, level);
+    player.x = pen.x;
+    player.y = pen.y;
+    player.vx = 0;
+    player.vy = 0;
+    player.angle = 0;
 
     hintBar.textContent = level.hint;
     updateHUD();
@@ -249,6 +268,17 @@
     pen.x = clamp(pen.x, 40, W - 30);
     pen.y = clamp(pen.y, 35, H - 35);
 
+    // Sync controllable player with the pen tip when dragging
+    const dx = pen.x - player.x;
+    const dy = pen.y - player.y;
+    if (Math.hypot(dx, dy) > 1.5) {
+      player.angle = Math.atan2(dy, dx);
+    }
+    player.x = pen.x;
+    player.y = pen.y;
+    player.vx = dx * 8;
+    player.vy = dy * 8;
+
     // Push to ink trail
     const last = trail[trail.length - 1];
     if (!last || dist(last.x, last.y, pen.x, pen.y) > 4) {
@@ -277,6 +307,17 @@
 
   canvas.addEventListener("pointercancel", () => {
     isDragging = false;
+  });
+
+  // Keyboard controls (WASD / Arrow keys) for smooth player movement
+  window.addEventListener("keydown", (e) => {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+      e.preventDefault();
+    }
+    keys[e.code] = true;
+  });
+  window.addEventListener("keyup", (e) => {
+    keys[e.code] = false;
   });
 
   // Buttons
@@ -342,9 +383,76 @@
     levelTime += dt;
     const level = LEVELS[levelIndex];
 
-    // Check active checkpoint collision
+    // Phase 3: Smooth keyboard driving controls (WASD / Arrow Keys)
+    if (!isDragging) {
+      let ix = 0;
+      let iy = 0;
+      if (keys.ArrowLeft || keys.KeyA) ix -= 1;
+      if (keys.ArrowRight || keys.KeyD) ix += 1;
+      if (keys.ArrowUp || keys.KeyW) iy -= 1;
+      if (keys.ArrowDown || keys.KeyS) iy += 1;
+
+      if (ix !== 0 || iy !== 0) {
+        const mag = Math.hypot(ix, iy);
+        ix /= mag;
+        iy /= mag;
+        player.vx += ix * player.accel * dt;
+        player.vy += iy * player.accel * dt;
+      }
+
+      // Apply smooth damping
+      const damping = Math.pow(player.friction, dt * 60);
+      player.vx *= damping;
+      player.vy *= damping;
+
+      // Clamp max speed
+      const spd = Math.hypot(player.vx, player.vy);
+      if (spd > player.maxSpeed) {
+        player.vx = (player.vx / spd) * player.maxSpeed;
+        player.vy = (player.vy / spd) * player.maxSpeed;
+      }
+
+      // Integrate position
+      player.x += player.vx * dt;
+      player.y += player.vy * dt;
+
+      // Boundary collision controls (soft bounce on canvas edges)
+      const margin = player.radius + 8;
+      if (player.x < margin) {
+        player.x = margin;
+        player.vx = Math.abs(player.vx) * 0.4;
+      } else if (player.x > W - margin) {
+        player.x = W - margin;
+        player.vx = -Math.abs(player.vx) * 0.4;
+      }
+      if (player.y < margin) {
+        player.y = margin;
+        player.vy = Math.abs(player.vy) * 0.4;
+      } else if (player.y > H - margin) {
+        player.y = H - margin;
+        player.vy = -Math.abs(player.vy) * 0.4;
+      }
+
+      if (spd > 12) {
+        player.angle = Math.atan2(player.vy, player.vx);
+        const last = trail[trail.length - 1];
+        if (!last || dist(last.x, last.y, player.x, player.y) > 4) {
+          trail.push({ x: player.x, y: player.y });
+          if (trail.length > 260) trail.shift();
+        }
+      }
+
+      // Keep pantograph pen & handle synced with the player
+      pen.x = player.x;
+      pen.y = player.y;
+      const synced = computeHandleFromPen(pen.x, pen.y, level);
+      handle.x = clamp(synced.x, level.anchor.x + 40, W - 260);
+      handle.y = clamp(synced.y, 70, H - 70);
+    }
+
+    // Check active checkpoint collision using player position
     const cp = level.checkpoints[nextCheckpoint];
-    if (cp && dist(pen.x, pen.y, cp.x, cp.y) <= level.hitRadius + 10) {
+    if (cp && dist(player.x, player.y, cp.x, cp.y) <= level.hitRadius + player.radius * 0.7) {
       spawnParticles(cp.x, cp.y, "#3ee39b", 14);
       playTone(460 + nextCheckpoint * 55, 0.09, "triangle", 0.09);
       levelScore += 100;
@@ -377,15 +485,27 @@
       }
     }
 
-    // Check hazard collisions
-    if (invulnTimer <= 0) {
-      for (const h of level.hazards) {
-        const hy = h.y + Math.sin(clock * h.speed + h.phase) * h.ampY;
-        if (dist(pen.x, pen.y, h.x, hy) <= h.r + 8) {
+    // Check hazard collisions (solid bounce + integrity hit)
+    for (const h of level.hazards) {
+      const hy = h.y + Math.sin(clock * h.speed + h.phase) * h.ampY;
+      const minDist = h.r + player.radius;
+      const d = dist(player.x, player.y, h.x, hy);
+      if (d < minDist) {
+        const nx = d > 0.001 ? (player.x - h.x) / d : 1;
+        const ny = d > 0.001 ? (player.y - hy) / d : 0;
+        // Push player outside the bumper and apply elastic bounce
+        player.x = h.x + nx * minDist;
+        player.y = hy + ny * minDist;
+        pen.x = player.x;
+        pen.y = player.y;
+        player.vx = nx * 240;
+        player.vy = ny * 240;
+
+        if (invulnTimer <= 0) {
           lives -= 1;
           invulnTimer = 1.0;
           shakeTime = 0.28;
-          spawnParticles(pen.x, pen.y, "#ff5468", 18);
+          spawnParticles(player.x, player.y, "#ff5468", 18);
           playTone(170, 0.18, "sawtooth", 0.1);
 
           if (lives <= 0) {
@@ -885,6 +1005,84 @@
     }
   }
 
+  function drawPlayer() {
+    const blink = invulnTimer > 0 && Math.floor(clock * 16) % 2 === 0;
+    const spd = Math.hypot(player.vx, player.vy);
+
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.angle);
+
+    // Thruster wind-jet glow when moving
+    if (spd > 25) {
+      const jet = Math.min(18, spd * 0.06) + Math.sin(clock * 40) * 3;
+      ctx.beginPath();
+      ctx.moveTo(-14, -5);
+      ctx.lineTo(-14 - jet, 0);
+      ctx.lineTo(-14, 5);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(56, 214, 255, 0.72)";
+      ctx.fill();
+    }
+
+    // Drop shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
+    ctx.beginPath();
+    ctx.ellipse(0, 5, 19, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wheels
+    ctx.fillStyle = "#0e1824";
+    ctx.strokeStyle = "#8ab4dc";
+    ctx.lineWidth = 1.5;
+    [
+      { x: -10, y: -12 },
+      { x: 9, y: -11 },
+      { x: -10, y: 12 },
+      { x: 9, y: 11 }
+    ].forEach((w) => {
+      ctx.beginPath();
+      ctx.roundRect(w.x - 5, w.y - 3, 10, 6, 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // Sleek brass & cyan racer chassis
+    ctx.beginPath();
+    ctx.moveTo(20, 0);
+    ctx.lineTo(6, -11);
+    ctx.lineTo(-15, -9);
+    ctx.lineTo(-18, 0);
+    ctx.lineTo(-15, 9);
+    ctx.lineTo(6, 11);
+    ctx.closePath();
+    ctx.fillStyle = blink ? "#ff5468" : "#f5b942";
+    ctx.shadowColor = blink ? "#ff5468" : "#38d6ff";
+    ctx.shadowBlur = 12;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#fff5d6";
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Cockpit glass
+    ctx.beginPath();
+    ctx.ellipse(3, 0, 7, 5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#12324d";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#38d6ff";
+    ctx.stroke();
+
+    // Nose beacon
+    ctx.beginPath();
+    ctx.arc(16, 0, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#38d6ff";
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function render() {
     ctx.save();
     if (shakeTime > 0) {
@@ -899,6 +1097,7 @@
     drawHazards(level);
     drawTrail();
     drawPantograph(level);
+    drawPlayer();
     drawParticles();
 
     // Level name badge inside canvas
