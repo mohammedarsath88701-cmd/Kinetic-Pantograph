@@ -137,6 +137,10 @@
 
   let handle = { x: 300, y: 320 };
   let pen = { x: 420, y: 320 };
+  // Phase 4: Smoothly animated movable pantograph visual state
+  let visAnchorY = 310;
+  let visHandle = { x: 300, y: 320 };
+  let visPen = { x: 420, y: 320 };
   let isDragging = false;
   let trail = [];
   let particles = [];
@@ -365,6 +369,16 @@
   // Update simulation
   function update(dt) {
     clock += dt;
+
+    // Phase 4: Smoothly interpolate movable pantograph carriage & arm joints
+    const curLevel = LEVELS[levelIndex];
+    const targetAnchorY = clamp(curLevel.anchor.y + (handle.y - curLevel.anchor.y) * 0.22, 165, H - 165);
+    const lerpRate = Math.min(1, dt * 14);
+    visAnchorY += (targetAnchorY - visAnchorY) * Math.min(1, dt * 6);
+    visHandle.x += (handle.x - visHandle.x) * lerpRate;
+    visHandle.y += (handle.y - visHandle.y) * lerpRate;
+    visPen.x += (pen.x - visPen.x) * lerpRate;
+    visPen.y += (pen.y - visPen.y) * lerpRate;
 
     // Update particles always
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -883,28 +897,84 @@
   }
 
   function drawPantograph(level) {
-    const A = level.anchor;
-    const Hpt = handle;
-    const P = pen;
+    // Phase 4: Movable rail-mounted anchor carriage
+    const A = { x: level.anchor.x, y: visAnchorY };
+    const Hpt = visHandle;
+    const P = visPen;
 
-    // Parallelogram elbow joints for authentic mechanical pantograph look
+    // 1. Vertical mechanical guide rail for the movable pivot carriage
+    const railTop = 120;
+    const railBottom = H - 120;
+    ctx.save();
+    ctx.fillStyle = "rgba(18, 36, 56, 0.9)";
+    ctx.strokeStyle = "rgba(130, 185, 230, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(A.x - 16, railTop, 32, railBottom - railTop, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rail inner track slot
+    ctx.fillStyle = "rgba(56, 214, 255, 0.16)";
+    ctx.fillRect(A.x - 3, railTop + 14, 6, railBottom - railTop - 28);
+
+    // Rail end-stops
+    [railTop, railBottom].forEach((ry) => {
+      ctx.fillStyle = "#2b4a68";
+      ctx.fillRect(A.x - 20, ry - 6, 40, 12);
+      ctx.strokeStyle = "#f5b942";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(A.x - 20, ry - 6, 40, 12);
+    });
+    ctx.restore();
+
+    // 2. Scaling projection ray (shows linear magnification Pivot -> Handle -> Pen)
+    const dAH = Math.hypot(Hpt.x - A.x, Hpt.y - A.y);
+    const dAP = Math.hypot(P.x - A.x, P.y - A.y);
+    ctx.save();
+    ctx.strokeStyle = "rgba(56, 214, 255, 0.34)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(A.x, A.y);
+    ctx.lineTo(P.x, P.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 3. Linked parallelogram mechanical elbow joints
     const dx = P.x - A.x;
     const dy = P.y - A.y;
     const len = Math.hypot(dx, dy) || 1;
     const nx = -dy / len;
     const ny = dx / len;
-    const offset = clamp(len * 0.16, 26, 72);
+    const offset = clamp(len * 0.17, 28, 76);
 
     const elbow1 = { x: (A.x + Hpt.x) * 0.5 + nx * offset, y: (A.y + Hpt.y) * 0.5 + ny * offset };
     const elbow2 = { x: (A.x + P.x) * 0.5 + nx * (offset * 1.45), y: (A.y + P.y) * 0.5 + ny * (offset * 1.45) };
-    const elbow3 = { x: (Hpt.x + P.x) * 0.5 - nx * (offset * 0.7), y: (Hpt.y + P.y) * 0.5 - ny * (offset * 0.7) };
+    const elbow3 = { x: (Hpt.x + P.x) * 0.5 - nx * (offset * 0.65), y: (Hpt.y + P.y) * 0.5 - ny * (offset * 0.65) };
 
-    // Arms helper
-    function beam(p1, p2, width, color) {
+    // Bevelled mechanical arm helper with inner milled slot
+    function drawMechArm(p1, p2, width, mainColor, trimColor) {
       ctx.save();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
       ctx.lineCap = "round";
+      // Shadow
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.lineWidth = width + 4;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y + 3);
+      ctx.lineTo(p2.x, p2.y + 3);
+      ctx.stroke();
+      // Outer metallic beam
+      ctx.strokeStyle = mainColor;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+      // Inner milled groove
+      ctx.strokeStyle = trimColor;
+      ctx.lineWidth = Math.max(2, width * 0.28);
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
@@ -912,46 +982,44 @@
       ctx.restore();
     }
 
-    // Secondary linkage struts
-    beam(A, elbow1, 7, "rgba(130, 175, 215, 0.35)");
-    beam(elbow1, Hpt, 7, "rgba(130, 175, 215, 0.35)");
-    beam(A, elbow2, 8, "rgba(148, 198, 240, 0.42)");
-    beam(elbow2, P, 8, "rgba(148, 198, 240, 0.42)");
-    beam(Hpt, elbow3, 6, "rgba(245, 185, 66, 0.32)");
-    beam(elbow3, P, 6, "rgba(56, 214, 255, 0.35)");
+    // Draw linked mechanical arms
+    drawMechArm(A, elbow1, 10, "rgba(116, 162, 204, 0.68)", "rgba(10, 22, 36, 0.65)");
+    drawMechArm(elbow1, Hpt, 10, "rgba(116, 162, 204, 0.68)", "rgba(10, 22, 36, 0.65)");
+    drawMechArm(A, elbow2, 12, "rgba(148, 198, 240, 0.72)", "rgba(12, 26, 44, 0.65)");
+    drawMechArm(elbow2, P, 12, "rgba(148, 198, 240, 0.72)", "rgba(12, 26, 44, 0.65)");
+    drawMechArm(Hpt, elbow3, 8, "rgba(245, 185, 66, 0.65)", "rgba(40, 24, 6, 0.55)");
+    drawMechArm(elbow3, P, 8, "rgba(56, 214, 255, 0.65)", "rgba(6, 26, 42, 0.55)");
 
-    // Main drive rod
-    beam(A, P, 3, "rgba(56, 214, 255, 0.25)");
-
-    // Rivets
-    [elbow1, elbow2, elbow3].forEach((j) => {
+    // Rotating gear rivets at linked joints
+    [elbow1, elbow2, elbow3].forEach((j, idx) => {
+      drawGear(j.x, j.y, 9.5, 6, clock * (idx % 2 === 0 ? 1.4 : -1.4), "#f5b942", "#16304c");
       ctx.beginPath();
-      ctx.arc(j.x, j.y, 5, 0, Math.PI * 2);
-      ctx.fillStyle = "#b9d8f4";
+      ctx.arc(j.x, j.y, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#e8f4ff";
       ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#16304c";
-      ctx.stroke();
     });
 
-    // Fixed anchor pivot
+    // Sliding anchor carriage block
+    ctx.save();
+    ctx.fillStyle = "#1f3e5c";
+    ctx.strokeStyle = "#f5b942";
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(A.x, A.y, 14, 0, Math.PI * 2);
-    ctx.fillStyle = "#1b3652";
+    ctx.roundRect(A.x - 20, A.y - 18, 40, 36, 8);
     ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#8ab4dc";
     ctx.stroke();
+    drawGear(A.x, A.y, 11, 8, -clock * 0.9, "#38d6ff", "#0e2234");
     ctx.beginPath();
-    ctx.arc(A.x, A.y, 5, 0, Math.PI * 2);
-    ctx.fillStyle = "#e8f4ff";
+    ctx.arc(A.x, A.y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff";
     ctx.fill();
+    ctx.restore();
 
-    // Brass control handle (player drags)
+    // Brass control handle (input joint)
     ctx.save();
     ctx.beginPath();
-    ctx.arc(Hpt.x, Hpt.y, isDragging ? 20 : 17, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(245, 185, 66, 0.2)";
+    ctx.arc(Hpt.x, Hpt.y, isDragging ? 22 : 18, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(245, 185, 66, 0.22)";
     ctx.fill();
     ctx.beginPath();
     ctx.arc(Hpt.x, Hpt.y, 11, 0, Math.PI * 2);
@@ -964,33 +1032,42 @@
     ctx.stroke();
     ctx.restore();
 
-    // Glowing pen nib (scaled output)
-    const blink = invulnTimer > 0 && Math.floor(clock * 16) % 2 === 0;
+    // Pen output collar
     ctx.save();
     ctx.beginPath();
-    ctx.arc(P.x, P.y, 13, 0, Math.PI * 2);
-    ctx.fillStyle = blink ? "rgba(255, 84, 104, 0.35)" : "rgba(56, 214, 255, 0.24)";
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(P.x, P.y, 7, 0, Math.PI * 2);
-    ctx.fillStyle = blink ? "#ff5468" : "#38d6ff";
-    ctx.shadowColor = blink ? "#ff5468" : "#38d6ff";
-    ctx.shadowBlur = 16;
-    ctx.fill();
+    ctx.arc(P.x, P.y, 9, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(56, 214, 255, 0.85)";
     ctx.lineWidth = 2;
-    ctx.strokeStyle = "#ffffff";
     ctx.stroke();
     ctx.restore();
 
-    // Compact labels
-    ctx.fillStyle = "rgba(232, 244, 255, 0.65)";
+    // Live scaling ratio badge on the canvas
+    const liveRatio = dAH > 8 ? (dAP / dAH).toFixed(2) : level.scale.toFixed(2);
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 20, 34, 0.78)";
+    ctx.strokeStyle = "rgba(56, 214, 255, 0.4)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(18, H - 56, 232, 38, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#38d6ff";
+    ctx.font = "700 12px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`SCALE: ${liveRatio}×`, 30, H - 33);
+    ctx.fillStyle = "#f5b942";
     ctx.font = "600 11px Segoe UI, sans-serif";
+    ctx.fillText(`H:${Math.round(dAH)}px → P:${Math.round(dAP)}px`, 122, H - 33);
+    ctx.restore();
+
+    // Compact labels
+    ctx.fillStyle = "rgba(232, 244, 255, 0.75)";
+    ctx.font = "600 10px Segoe UI, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("PIVOT", A.x, A.y + 28);
-    ctx.fillStyle = "rgba(245, 185, 66, 0.9)";
+    ctx.fillText("SLIDING PIVOT", A.x, A.y + 32);
+    ctx.fillStyle = "rgba(245, 185, 66, 0.95)";
     ctx.fillText("HANDLE", Hpt.x, Hpt.y + 28);
-    ctx.fillStyle = "rgba(56, 214, 255, 0.95)";
-    ctx.fillText(`PEN (${level.scale.toFixed(2)}×)`, P.x, P.y - 20);
   }
 
   function drawParticles() {
