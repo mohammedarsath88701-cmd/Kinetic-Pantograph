@@ -230,6 +230,10 @@
   // Phase 13: Special Level 2 bonus collectibles & bonus points
   let activeBonus = [];
   let bonusPoints = 0;
+  // Phase 17: Special Level 3 power-ups (speed boost & temporary shield)
+  let activePowerUps = [];
+  let speedBoostTimer = 0;
+  let shieldTimer = 0;
 
   // Phase 3: Controllable player racer state
   const keys = Object.create(null);
@@ -328,6 +332,18 @@
           { x: 925, y: 295, collected: false, anim: 0, value: 200, phase: 2.6 }
         );
       }
+      // Phase 17: Special power-ups on Level 3 (Apex Storm Circuit)
+      activePowerUps = [];
+      speedBoostTimer = 0;
+      shieldTimer = 0;
+      if (levelIndex === 2) {
+        activePowerUps.push(
+          { x: 610, y: 165, type: "speed", collected: false, phase: 0 },
+          { x: 865, y: 205, type: "shield", collected: false, phase: 1.2 },
+          { x: 690, y: 400, type: "speed", collected: false, phase: 2.1 },
+          { x: 545, y: 290, type: "shield", collected: false, phase: 3.0 }
+        );
+      }
       [0.25, 0.75].forEach((t, j) => {
         activeCoins.push({
           x: a.x + (b.x - a.x) * t,
@@ -380,7 +396,7 @@
         player.vx = nx * 260;
         player.vy = ny * 260;
 
-        if (invulnTimer <= 0) {
+        if (invulnTimer <= 0 && shieldTimer <= 0) {
           lives -= 1;
           invulnTimer = 1.05;
           shakeTime = 0.32;
@@ -633,11 +649,12 @@
       player.vx *= damping;
       player.vy *= damping;
 
-      // Clamp max speed
+      // Clamp max speed (boosted during Phase 17 speed boost)
+      const effectiveMax = speedBoostTimer > 0 ? player.maxSpeed * 1.48 : player.maxSpeed;
       const spd = Math.hypot(player.vx, player.vy);
-      if (spd > player.maxSpeed) {
-        player.vx = (player.vx / spd) * player.maxSpeed;
-        player.vy = (player.vy / spd) * player.maxSpeed;
+      if (spd > effectiveMax) {
+        player.vx = (player.vx / spd) * effectiveMax;
+        player.vy = (player.vy / spd) * effectiveMax;
       }
 
       // Integrate position
@@ -761,6 +778,30 @@
       }
     }
 
+    // Phase 17: Update active power-up timers & pickup detection
+    if (speedBoostTimer > 0) speedBoostTimer = Math.max(0, speedBoostTimer - dt);
+    if (shieldTimer > 0) shieldTimer = Math.max(0, shieldTimer - dt);
+
+    for (const pu of activePowerUps) {
+      if (pu.collected) continue;
+      if (dist(player.x, player.y, pu.x, pu.y) <= player.radius + 17) {
+        pu.collected = true;
+        if (pu.type === "speed") {
+          speedBoostTimer = 5.0;
+          spawnParticles(pu.x, pu.y, "#38d6ff", 18);
+          popups.push({ x: pu.x, y: pu.y - 16, text: "SPEED BOOST!", color: "#38d6ff", life: 1.1, maxLife: 1.1 });
+          playTone(587.33, 0.08, "triangle", 0.09);
+          setTimeout(() => playTone(880, 0.14, "triangle", 0.09), 65);
+        } else {
+          shieldTimer = 5.5;
+          spawnParticles(pu.x, pu.y, "#3ee39b", 18);
+          popups.push({ x: pu.x, y: pu.y - 16, text: "SHIELD ON!", color: "#3ee39b", life: 1.1, maxLife: 1.1 });
+          playTone(523.25, 0.09, "sine", 0.09);
+          setTimeout(() => playTone(783.99, 0.14, "sine", 0.09), 65);
+        }
+      }
+    }
+
     // Phase 13: Special bonus collectible detection & celebration
     for (const bonus of activeBonus) {
       if (bonus.collected) {
@@ -870,7 +911,7 @@
         player.vx = nx * 240;
         player.vy = ny * 240;
 
-        if (invulnTimer <= 0) {
+        if (invulnTimer <= 0 && shieldTimer <= 0) {
           lives -= 1;
           invulnTimer = 1.0;
           shakeTime = 0.28;
@@ -910,7 +951,7 @@
         player.vx = nx * 260;
         player.vy = ny * 260;
 
-        if (invulnTimer <= 0) {
+        if (invulnTimer <= 0 && shieldTimer <= 0) {
           lives -= 1;
           invulnTimer = 1.05;
           shakeTime = 0.32;
@@ -1760,6 +1801,85 @@
     }
   }
 
+  function drawPowerUps() {
+    for (const pu of activePowerUps) {
+      if (pu.collected) continue;
+      const bob = Math.sin(clock * 4.2 + pu.phase) * 4;
+      const py = pu.y + bob;
+      const isSpeed = pu.type === "speed";
+      const color = isSpeed ? "#38d6ff" : "#3ee39b";
+
+      ctx.save();
+      ctx.translate(pu.x, py);
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, 0, Math.PI * 2);
+      ctx.fillStyle = isSpeed ? "rgba(56, 214, 255, 0.2)" : "rgba(62, 227, 155, 0.2)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 14;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 13px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(isSpeed ? "⚡" : "🛡", 0, 1);
+      ctx.restore();
+    }
+
+    // Protective shield bubble around player when active
+    if (shieldTimer > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(player.x, player.y - player.z, player.radius + 11 + Math.sin(clock * 12) * 2, 0, Math.PI * 2);
+      ctx.strokeStyle = "#3ee39b";
+      ctx.fillStyle = "rgba(62, 227, 155, 0.14)";
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = "#3ee39b";
+      ctx.shadowBlur = 14;
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Active power-up status pills in bottom-right
+    let badgeX = W - 22;
+    if (speedBoostTimer > 0) {
+      ctx.save();
+      ctx.fillStyle = "rgba(8, 20, 34, 0.85)";
+      ctx.strokeStyle = "#38d6ff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(badgeX - 132, H - 52, 132, 32, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#38d6ff";
+      ctx.font = "700 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`⚡ BOOST ${speedBoostTimer.toFixed(1)}s`, badgeX - 66, H - 32);
+      ctx.restore();
+      badgeX -= 142;
+    }
+    if (shieldTimer > 0) {
+      ctx.save();
+      ctx.fillStyle = "rgba(8, 20, 34, 0.85)";
+      ctx.strokeStyle = "#3ee39b";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(badgeX - 132, H - 52, 132, 32, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#3ee39b";
+      ctx.font = "700 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`🛡 SHIELD ${shieldTimer.toFixed(1)}s`, badgeX - 66, H - 32);
+      ctx.restore();
+    }
+  }
+
   function drawBonusItems() {
     for (const b of activeBonus) {
       if (b.collected && b.anim >= 1) continue;
@@ -1825,6 +1945,7 @@
     drawCoins();
     drawItems();
     drawBonusItems();
+    drawPowerUps();
     drawHazards(level);
     drawBarriers(level);
     drawTrail();
