@@ -130,32 +130,34 @@
       ]
     },
     {
-      name: "Wind Chicane",
-      hint: "Level 2: New chicane track! Dodge oscillating bumpers and faster moving barriers.",
+      name: "Wind Chicane Pro",
+      hint: "Level 2 (Hard): Narrow chicane! Time your jumps & dashes past 4 moving barriers and oscillating bumpers.",
       anchor: { x: 100, y: 320 },
-      scale: 1.85,
-      hitRadius: 25,
+      scale: 1.92,
+      hitRadius: 23,
       checkpoints: [
-        { x: 430, y: 485 },
-        { x: 495, y: 345 },
-        { x: 545, y: 175 },
-        { x: 650, y: 145 },
-        { x: 705, y: 315 },
-        { x: 790, y: 180 },
-        { x: 915, y: 215 },
-        { x: 955, y: 385 },
-        { x: 860, y: 495 },
-        { x: 720, y: 470 }
+        { x: 425, y: 490 },
+        { x: 485, y: 350 },
+        { x: 540, y: 170 },
+        { x: 645, y: 135 },
+        { x: 700, y: 305 },
+        { x: 765, y: 445 },
+        { x: 830, y: 175 },
+        { x: 925, y: 215 },
+        { x: 960, y: 390 },
+        { x: 865, y: 500 },
+        { x: 720, y: 485 }
       ],
       hazards: [
-        { x: 600, y: 270, r: 30, ampY: 0, speed: 0, phase: 0 },
-        { x: 830, y: 330, r: 28, ampY: 36, speed: 2.3, phase: 0.6 },
-        { x: 635, y: 435, r: 26, ampY: 0, speed: 0, phase: 0 }
+        { x: 595, y: 265, r: 28, ampY: 28, speed: 2.2, phase: 0 },
+        { x: 835, y: 330, r: 28, ampY: 42, speed: 2.6, phase: 0.7 },
+        { x: 640, y: 435, r: 26, ampY: 22, speed: 2.0, phase: 1.3 }
       ],
       barriers: [
-        { x: 520, y: 255, w: 74, h: 18, ampX: 48, ampY: 0, speed: 2.5, phase: 0.2 },
-        { x: 745, y: 245, w: 72, h: 18, ampX: 0, ampY: 52, speed: 2.7, phase: 1.1 },
-        { x: 905, y: 440, w: 70, h: 18, ampX: 42, ampY: 0, speed: 2.9, phase: 2.0 }
+        { x: 515, y: 255, w: 76, h: 18, ampX: 50, ampY: 0, speed: 2.7, phase: 0.2 },
+        { x: 735, y: 245, w: 74, h: 18, ampX: 0, ampY: 56, speed: 3.0, phase: 1.1 },
+        { x: 800, y: 355, w: 70, h: 18, ampX: 46, ampY: 0, speed: 3.1, phase: 2.4 },
+        { x: 905, y: 445, w: 72, h: 18, ampX: 44, ampY: 0, speed: 3.2, phase: 1.8 }
       ]
     },
     {
