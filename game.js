@@ -162,7 +162,7 @@
     },
     {
       name: "Apex Storm Circuit",
-      hint: "Level 3 (Master): High-altitude storm ridge! Conquer 4 moving barriers & 4 oscillating bumpers.",
+      hint: "Level 3 (Extreme): 5 oscillating bumpers & 6 fast moving barriers! Watch the shockwave hits.",
       anchor: { x: 95, y: 310 },
       scale: 2.0,
       hitRadius: 21,
@@ -181,16 +181,19 @@
         { x: 725, y: 315 }
       ],
       hazards: [
-        { x: 560, y: 220, r: 26, ampY: 28, speed: 2.5, phase: 0 },
-        { x: 795, y: 230, r: 26, ampY: 36, speed: 2.8, phase: 0.9 },
-        { x: 850, y: 380, r: 28, ampY: 32, speed: 2.6, phase: 1.7 },
-        { x: 635, y: 405, r: 25, ampY: 30, speed: 2.4, phase: 2.5 }
+        { x: 560, y: 220, r: 26, ampY: 32, speed: 2.7, phase: 0 },
+        { x: 795, y: 230, r: 27, ampY: 40, speed: 3.0, phase: 0.9 },
+        { x: 850, y: 380, r: 28, ampY: 36, speed: 2.8, phase: 1.7 },
+        { x: 635, y: 405, r: 26, ampY: 34, speed: 2.6, phase: 2.5 },
+        { x: 725, y: 245, r: 22, ampY: 26, speed: 3.3, phase: 1.1 }
       ],
       barriers: [
-        { x: 510, y: 240, w: 68, h: 18, ampX: 46, ampY: 0, speed: 2.9, phase: 0 },
-        { x: 700, y: 195, w: 20, h: 68, ampX: 0, ampY: 46, speed: 3.1, phase: 1.2 },
-        { x: 925, y: 320, w: 70, h: 18, ampX: 44, ampY: 0, speed: 3.2, phase: 0.6 },
-        { x: 690, y: 485, w: 74, h: 18, ampX: 52, ampY: 0, speed: 3.3, phase: 2.1 }
+        { x: 510, y: 240, w: 68, h: 18, ampX: 48, ampY: 0, speed: 3.1, phase: 0 },
+        { x: 700, y: 195, w: 20, h: 72, ampX: 0, ampY: 50, speed: 3.3, phase: 1.2 },
+        { x: 925, y: 320, w: 72, h: 18, ampX: 46, ampY: 0, speed: 3.4, phase: 0.6 },
+        { x: 690, y: 485, w: 76, h: 18, ampX: 54, ampY: 0, speed: 3.5, phase: 2.1 },
+        { x: 830, y: 165, w: 64, h: 16, ampX: 42, ampY: 0, speed: 3.6, phase: 0.4 },
+        { x: 605, y: 325, w: 18, h: 66, ampX: 0, ampY: 44, speed: 3.4, phase: 1.8 }
       ]
     }
   ];
