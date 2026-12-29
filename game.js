@@ -31,25 +31,77 @@
   // Audio synth (no external files)
   let audioCtx = null;
   let soundEnabled = true;
+  let bgmTimer = null;
+  let bgmStep = 0;
+  let moveSoundTimer = 0;
 
-  function playTone(freq, duration = 0.09, type = "sine", volume = 0.08) {
-    if (!soundEnabled) return;
+  function ensureAudio() {
     if (!audioCtx) {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return;
+      if (!AudioContextClass) return null;
       audioCtx = new AudioContextClass();
     }
     if (audioCtx.state === "suspended") audioCtx.resume();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+    return audioCtx;
+  }
+
+  function playTone(freq, duration = 0.09, type = "sine", volume = 0.08) {
+    if (!soundEnabled) return;
+    const ctxAudio = ensureAudio();
+    if (!ctxAudio) return;
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.frequency.setValueAtTime(freq, ctxAudio.currentTime);
+    gain.gain.setValueAtTime(volume, ctxAudio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + duration);
     osc.connect(gain);
-    gain.connect(audioCtx.destination);
+    gain.connect(ctxAudio.destination);
     osc.start();
-    osc.stop(audioCtx.currentTime + duration);
+    osc.stop(ctxAudio.currentTime + duration);
+  }
+
+  // Phase 9: Shimmering dual-note coin collection sound
+  function playCoinSound(combo = 0) {
+    if (!soundEnabled) return;
+    const base = 880 + (combo % 6) * 55;
+    playTone(base, 0.08, "sine", 0.075);
+    setTimeout(() => playTone(base * 1.498, 0.12, "triangle", 0.07), 55);
+  }
+
+  // Phase 9: Subtle kinetic player movement pulse sound
+  function playMoveSound(speedRatio) {
+    if (!soundEnabled) return;
+    const freq = 105 + speedRatio * 95;
+    playTone(freq, 0.06, "triangle", 0.025 + speedRatio * 0.02);
+  }
+
+  // Phase 9: Upbeat looping Web Audio background music
+  const BGM_BASS = [110, 110, 130.81, 146.83, 110, 110, 98, 123.47];
+  const BGM_LEAD = [329.63, 392, 440, 523.25, 440, 392, 329.63, 293.66];
+
+  function startBGM() {
+    if (!soundEnabled || bgmTimer) return;
+    ensureAudio();
+    bgmTimer = setInterval(() => {
+      if (!soundEnabled || state !== "playing") return;
+      const bass = BGM_BASS[bgmStep % BGM_BASS.length];
+      const lead = BGM_LEAD[bgmStep % BGM_LEAD.length];
+      playTone(bass, 0.18, "sawtooth", 0.02);
+      if (bgmStep % 2 === 0) {
+        playTone(lead, 0.14, "sine", 0.022);
+      } else {
+        playTone(lead * 1.25, 0.09, "triangle", 0.014);
+      }
+      bgmStep += 1;
+    }, 240);
+  }
+
+  function stopBGM() {
+    if (bgmTimer) {
+      clearInterval(bgmTimer);
+      bgmTimer = null;
+    }
   }
 
   // Phase 1: 3 Levels
@@ -428,6 +480,7 @@
     state = "playing";
     showOverlay(null);
     playTone(520, 0.12, "triangle", 0.08);
+    startBGM();
   });
 
   btnNext.addEventListener("click", () => {
@@ -461,7 +514,9 @@
 
   btnSound.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
-    btnSound.textContent = soundEnabled ? "SFX: On" : "SFX: Off";
+    btnSound.textContent = soundEnabled ? "Audio: On" : "Audio: Off";
+    if (soundEnabled) startBGM();
+    else stopBGM();
   });
 
   // Update simulation
@@ -586,6 +641,12 @@
 
     const curSpeed = Math.hypot(player.vx, player.vy);
     player.runCycle += curSpeed * dt * 0.085;
+    moveSoundTimer -= dt;
+    if (curSpeed > 75 && player.z <= 2 && moveSoundTimer <= 0) {
+      const ratio = Math.min(1, curSpeed / player.maxSpeed);
+      moveSoundTimer = Math.max(0.09, 0.22 - ratio * 0.11);
+      playMoveSound(ratio);
+    }
     dustTimer -= dt;
     if (curSpeed > 110 && player.z <= 2 && dustTimer <= 0) {
       dustTimer = 0.08;
@@ -642,7 +703,7 @@
           life: 0.75,
           maxLife: 0.75
         });
-        playTone(880 + (coinsCollected % 5) * 65, 0.07, "sine", 0.07);
+        playCoinSound(coinsCollected);
         updateHUD();
       }
     }
