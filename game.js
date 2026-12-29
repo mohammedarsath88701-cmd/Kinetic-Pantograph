@@ -160,6 +160,9 @@
   let activeItems = [];
   let popups = [];
   let itemsCollected = 0;
+  // Phase 8: Collectible coins along the track with collection animations
+  let activeCoins = [];
+  let coinsCollected = 0;
 
   // Phase 3: Controllable player racer state
   const keys = Object.create(null);
@@ -234,8 +237,10 @@
     particles = [];
     popups = [];
     itemsCollected = 0;
-    // Generate glowing collectible energy gears between checkpoints
+    // Generate glowing collectible energy gears & spinning coins along the track
     activeItems = [];
+    activeCoins = [];
+    coinsCollected = 0;
     for (let i = 0; i < level.checkpoints.length - 1; i++) {
       const a = level.checkpoints[i];
       const b = level.checkpoints[i + 1];
@@ -245,6 +250,17 @@
         collected: false,
         value: 50,
         phase: i * 0.9
+      });
+      // Place 2 shiny coins at 25% and 75% along each track segment
+      [0.25, 0.75].forEach((t, j) => {
+        activeCoins.push({
+          x: a.x + (b.x - a.x) * t,
+          y: a.y + (b.y - a.y) * t,
+          collected: false,
+          anim: 0,
+          value: 25,
+          phase: i * 1.1 + j * 0.65
+        });
       });
     }
     if (!keepScore) {
@@ -602,6 +618,31 @@
           maxLife: 0.9
         });
         playTone(680 + itemsCollected * 35, 0.09, "sine", 0.09);
+        updateHUD();
+      }
+    }
+
+    // Phase 8: Collectible coins detection & smooth collection animation
+    for (const coin of activeCoins) {
+      if (coin.collected) {
+        if (coin.anim < 1) coin.anim = Math.min(1, coin.anim + dt * 2.8);
+        continue;
+      }
+      if (dist(player.x, player.y, coin.x, coin.y) <= player.radius + 13) {
+        coin.collected = true;
+        coin.anim = 0.01;
+        coinsCollected += 1;
+        levelScore += coin.value;
+        spawnParticles(coin.x, coin.y, "#ffe066", 10);
+        popups.push({
+          x: coin.x,
+          y: coin.y - 12,
+          text: `+${coin.value}`,
+          color: "#ffe066",
+          life: 0.75,
+          maxLife: 0.75
+        });
+        playTone(880 + (coinsCollected % 5) * 65, 0.07, "sine", 0.07);
         updateHUD();
       }
     }
@@ -1431,6 +1472,55 @@
     }
   }
 
+  function drawCoins() {
+    for (const coin of activeCoins) {
+      if (coin.collected && coin.anim >= 1) continue;
+
+      const t = coin.anim;
+      const bob = coin.collected ? -t * 36 : Math.sin(clock * 4.5 + coin.phase) * 3;
+      const spinX = Math.max(0.18, Math.abs(Math.cos(clock * (coin.collected ? 18 : 4) + coin.phase)));
+      const scale = coin.collected ? 1 + t * 0.65 : 1;
+      const alpha = coin.collected ? Math.max(0, 1 - t) : 1;
+      const cy = coin.y + bob;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      // Expanding golden ring during collection animation
+      if (coin.collected) {
+        ctx.beginPath();
+        ctx.arc(coin.x, coin.y, 12 + t * 28, 0, Math.PI * 2);
+        ctx.strokeStyle = "#ffe066";
+        ctx.lineWidth = Math.max(1, 3 * (1 - t));
+        ctx.stroke();
+      }
+
+      ctx.translate(coin.x, cy);
+      ctx.scale(spinX * scale, scale);
+
+      // Outer gold rim
+      ctx.beginPath();
+      ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffd43b";
+      ctx.shadowColor = "#ffe066";
+      ctx.shadowBlur = coin.collected ? 18 : 10;
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "#fff3bf";
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Inner coin gleam
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+      ctx.strokeStyle = "#d99a00";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
   function drawPopups() {
     for (const pop of popups) {
       ctx.save();
@@ -1456,6 +1546,7 @@
     drawRacingEnvironment();
     drawRacingTrack(level);
     drawBlueprintPath(level);
+    drawCoins();
     drawItems();
     drawHazards(level);
     drawBarriers(level);
@@ -1471,13 +1562,15 @@
     ctx.strokeStyle = "rgba(245, 185, 66, 0.5)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(W - 248, 42, 226, 32, 8);
+    ctx.roundRect(W - 318, 42, 296, 32, 8);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = "#f5b942";
     ctx.font = "700 12px Segoe UI, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(`SCORE: ${Math.round(score + levelScore)}`, W - 234, 62);
+    ctx.fillText(`SCORE: ${Math.round(score + levelScore)}`, W - 304, 62);
+    ctx.fillStyle = "#ffe066";
+    ctx.fillText(`COINS: ${coinsCollected}/${activeCoins.length}`, W - 208, 62);
     ctx.fillStyle = "#3ee39b";
     ctx.textAlign = "right";
     ctx.fillText(`GEARS: ${itemsCollected}/${activeItems.length}`, W - 36, 62);
