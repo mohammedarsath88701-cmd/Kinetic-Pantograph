@@ -234,6 +234,9 @@
   let activePowerUps = [];
   let speedBoostTimer = 0;
   let shieldTimer = 0;
+  // Phase 18: Hidden secret collectibles in Level 3 with clues & reward animations
+  let activeSecrets = [];
+  let secretsFound = 0;
 
   // Phase 3: Controllable player racer state
   const keys = Object.create(null);
@@ -342,6 +345,16 @@
           { x: 865, y: 205, type: "shield", collected: false, phase: 1.2 },
           { x: 690, y: 400, type: "speed", collected: false, phase: 2.1 },
           { x: 545, y: 290, type: "shield", collected: false, phase: 3.0 }
+        );
+      }
+      // Phase 18: Hidden secret collectibles with visual clues on Level 3
+      activeSecrets = [];
+      secretsFound = 0;
+      if (levelIndex === 2) {
+        activeSecrets.push(
+          { x: 465, y: 115, found: false, anim: 0, value: 350, clue: "NW Peak", phase: 0.3 },
+          { x: 995, y: 135, found: false, anim: 0, value: 350, clue: "NE Ridge", phase: 1.5 },
+          { x: 995, y: 515, found: false, anim: 0, value: 350, clue: "SE Cliff", phase: 2.7 }
         );
       }
       [0.25, 0.75].forEach((t, j) => {
@@ -799,6 +812,34 @@
           playTone(523.25, 0.09, "sine", 0.09);
           setTimeout(() => playTone(783.99, 0.14, "sine", 0.09), 65);
         }
+      }
+    }
+
+    // Phase 18: Hidden secret collectible discovery & reward animation
+    for (const sec of activeSecrets) {
+      if (sec.found) {
+        if (sec.anim < 1) sec.anim = Math.min(1, sec.anim + dt * 1.8);
+        continue;
+      }
+      if (dist(player.x, player.y, sec.x, sec.y) <= player.radius + 20) {
+        sec.found = true;
+        sec.anim = 0.01;
+        secretsFound += 1;
+        levelScore += sec.value;
+        spawnParticles(sec.x, sec.y, "#00f5d4", 24);
+        spawnParticles(sec.x, sec.y, "#ffe066", 16);
+        popups.push({
+          x: sec.x,
+          y: sec.y - 18,
+          text: `+${sec.value} SECRET!`,
+          color: "#00f5d4",
+          life: 1.4,
+          maxLife: 1.4
+        });
+        playTone(523.25, 0.08, "triangle", 0.09);
+        setTimeout(() => playTone(659.25, 0.09, "triangle", 0.09), 70);
+        setTimeout(() => playTone(1046.5, 0.18, "sine", 0.1), 140);
+        updateHUD();
       }
     }
 
@@ -1801,6 +1842,88 @@
     }
   }
 
+  function drawSecrets() {
+    if (activeSecrets.length === 0) return;
+
+    for (const sec of activeSecrets) {
+      if (sec.found && sec.anim >= 1) continue;
+
+      const d = dist(player.x, player.y, sec.x, sec.y);
+      const revealed = sec.found || d < 145;
+
+      // Clear clue beacon ring (always subtly visible so players can hunt them)
+      if (!sec.found) {
+        const pulse = (clock * 1.6 + sec.phase) % 1;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(sec.x, sec.y, 12 + pulse * 30, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(0, 245, 212, ${(1 - pulse) * (revealed ? 0.85 : 0.45)})`;
+        ctx.lineWidth = revealed ? 2.5 : 1.5;
+        ctx.setLineDash([4, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Tiny clue label when close or faint "?" marker from afar
+        ctx.fillStyle = revealed ? "#00f5d4" : "rgba(0, 245, 212, 0.55)";
+        ctx.font = revealed ? "700 10px Segoe UI, sans-serif" : "700 12px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(revealed ? "✦ SECRET" : "?", sec.x, sec.y + 4);
+        ctx.restore();
+      }
+
+      // Secret relic reward & discovery animation
+      if (revealed) {
+        const t = sec.anim;
+        const bob = sec.found ? -t * 48 : Math.sin(clock * 4 + sec.phase) * 4;
+        const alpha = sec.found ? Math.max(0, 1 - t) : 0.92;
+        const scale = sec.found ? 1 + t * 0.95 : 1;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        if (sec.found) {
+          ctx.beginPath();
+          ctx.arc(sec.x, sec.y, 16 + t * 46, 0, Math.PI * 2);
+          ctx.strokeStyle = "#00f5d4";
+          ctx.lineWidth = Math.max(1, 4 * (1 - t));
+          ctx.stroke();
+        }
+        ctx.translate(sec.x, sec.y + bob);
+        ctx.rotate(clock * (sec.found ? 9 : 2.2) + sec.phase);
+        ctx.scale(scale, scale);
+
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.lineTo(11, 0);
+        ctx.lineTo(0, 14);
+        ctx.lineTo(-11, 0);
+        ctx.closePath();
+        ctx.fillStyle = "#00f5d4";
+        ctx.shadowColor = "#00f5d4";
+        ctx.shadowBlur = 18;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Small clue HUD badge showing remaining hidden secrets on Level 3
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 20, 34, 0.8)";
+    ctx.strokeStyle = "rgba(0, 245, 212, 0.5)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(18, 42, 224, 30, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#00f5d4";
+    ctx.font = "700 11px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`✦ SECRETS: ${secretsFound}/${activeSecrets.length} (Follow ? Rings)`, 28, 61);
+    ctx.restore();
+  }
+
   function drawPowerUps() {
     for (const pu of activePowerUps) {
       if (pu.collected) continue;
@@ -1946,6 +2069,7 @@
     drawItems();
     drawBonusItems();
     drawPowerUps();
+    drawSecrets();
     drawHazards(level);
     drawBarriers(level);
     drawTrail();
