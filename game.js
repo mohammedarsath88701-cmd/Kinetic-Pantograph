@@ -813,7 +813,19 @@
           const rank = lives === 3 && levelTime < 18 ? "S" : lives >= 2 ? "A" : "B";
           spawnParticles(cp.x, cp.y, "#3ee39b", 28);
           spawnParticles(cp.x, cp.y, "#ffe066", 22);
-          document.getElementById("complete-title").textContent = `Level ${levelIndex + 1} Complete!`;
+          const elEyebrow = document.getElementById("complete-eyebrow");
+          const elUnlock = document.getElementById("complete-unlock-msg");
+          if (levelIndex === 1) {
+            if (elEyebrow) elEyebrow.textContent = "VICTORY • LEVEL 2 CLEARED";
+            document.getElementById("complete-title").textContent = "Level 2 Victory!";
+            if (elUnlock) elUnlock.textContent = "🔓 Level 3 (Kinetic Gear) Unlocked!";
+            btnNext.textContent = "Play Level 3";
+          } else {
+            if (elEyebrow) elEyebrow.textContent = "BLUEPRINT VERIFIED";
+            document.getElementById("complete-title").textContent = `Level ${levelIndex + 1} Complete!`;
+            if (elUnlock) elUnlock.textContent = "🔓 Level 2 (Wind Chicane Pro) Unlocked!";
+            btnNext.textContent = "Next Level";
+          }
           document.getElementById("complete-time").textContent = `${levelTime.toFixed(1)}s`;
           document.getElementById("complete-level-score").textContent = Math.round(levelScore);
           document.getElementById("complete-total-score").textContent = Math.round(score);
