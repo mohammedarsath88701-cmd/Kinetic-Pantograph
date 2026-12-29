@@ -156,6 +156,10 @@
   let isDragging = false;
   let trail = [];
   let particles = [];
+  // Phase 7: Collectible items & floating score popups
+  let activeItems = [];
+  let popups = [];
+  let itemsCollected = 0;
 
   // Phase 3: Controllable player racer state
   const keys = Object.create(null);
@@ -228,6 +232,21 @@
     shakeTime = 0;
     trail = [];
     particles = [];
+    popups = [];
+    itemsCollected = 0;
+    // Generate glowing collectible energy gears between checkpoints
+    activeItems = [];
+    for (let i = 0; i < level.checkpoints.length - 1; i++) {
+      const a = level.checkpoints[i];
+      const b = level.checkpoints[i + 1];
+      activeItems.push({
+        x: (a.x + b.x) * 0.5,
+        y: (a.y + b.y) * 0.5,
+        collected: false,
+        value: 50,
+        phase: i * 0.9
+      });
+    }
     if (!keepScore) {
       score = 0;
       totalTime = 0;
@@ -452,6 +471,14 @@
       if (p.life <= 0) particles.splice(i, 1);
     }
 
+    // Update floating score popups
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const pop = popups[i];
+      pop.y -= 44 * dt;
+      pop.life -= dt;
+      if (pop.life <= 0) popups.splice(i, 1);
+    }
+
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
 
@@ -556,6 +583,27 @@
         color: "#a8dcf5",
         r: 3.5 + Math.random() * 2.5
       });
+    }
+
+    // Phase 7: Collectible energy gear pickup & real-time score increase
+    for (const item of activeItems) {
+      if (item.collected) continue;
+      if (dist(player.x, player.y, item.x, item.y) <= player.radius + 16) {
+        item.collected = true;
+        itemsCollected += 1;
+        levelScore += item.value;
+        spawnParticles(item.x, item.y, "#f5b942", 14);
+        popups.push({
+          x: item.x,
+          y: item.y - 14,
+          text: `+${item.value}`,
+          color: "#f5b942",
+          life: 0.9,
+          maxLife: 0.9
+        });
+        playTone(680 + itemsCollected * 35, 0.09, "sine", 0.09);
+        updateHUD();
+      }
     }
 
     // Check active checkpoint collision using player position
@@ -1358,6 +1406,45 @@
     ctx.restore();
   }
 
+  function drawItems() {
+    for (const item of activeItems) {
+      if (item.collected) continue;
+      const bob = Math.sin(clock * 4 + item.phase) * 4;
+      const iy = item.y + bob;
+
+      ctx.save();
+      // Outer golden halo
+      ctx.beginPath();
+      ctx.arc(item.x, iy, 16, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(245, 185, 66, 0.2)";
+      ctx.fill();
+
+      // Rotating collectible gear coin
+      drawGear(item.x, iy, 11, 6, clock * 2.2 + item.phase, "#f5b942", "#fff2c2");
+
+      // Bright center core
+      ctx.beginPath();
+      ctx.arc(item.x, iy, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff9e0";
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawPopups() {
+    for (const pop of popups) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+      ctx.font = "800 15px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = pop.color;
+      ctx.shadowColor = "rgba(0,0,0,0.65)";
+      ctx.shadowBlur = 6;
+      ctx.fillText(pop.text, pop.x, pop.y);
+      ctx.restore();
+    }
+  }
+
   function render() {
     ctx.save();
     if (shakeTime > 0) {
@@ -1369,12 +1456,32 @@
     drawRacingEnvironment();
     drawRacingTrack(level);
     drawBlueprintPath(level);
+    drawItems();
     drawHazards(level);
     drawBarriers(level);
     drawTrail();
     drawPantograph(level);
     drawPlayer();
     drawParticles();
+    drawPopups();
+
+    // Real-time on-canvas score & items pill
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 20, 34, 0.8)";
+    ctx.strokeStyle = "rgba(245, 185, 66, 0.5)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(W - 248, 42, 226, 32, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#f5b942";
+    ctx.font = "700 12px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`SCORE: ${Math.round(score + levelScore)}`, W - 234, 62);
+    ctx.fillStyle = "#3ee39b";
+    ctx.textAlign = "right";
+    ctx.fillText(`GEARS: ${itemsCollected}/${activeItems.length}`, W - 36, 62);
+    ctx.restore();
 
     // Level name badge inside canvas
     ctx.fillStyle = "rgba(142, 169, 196, 0.85)";
