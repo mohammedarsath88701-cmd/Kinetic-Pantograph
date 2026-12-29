@@ -401,37 +401,266 @@
     updateHUD();
   }
 
-  // Rendering helpers
-  function drawGrid() {
-    ctx.fillStyle = "#071322";
+  // Phase 2: Wind-powered mechanical racing environment & clear track
+  const CLOUDS = [
+    { x: 140, y: 78, s: 1.0, spd: 12 },
+    { x: 460, y: 58, s: 0.85, spd: 9 },
+    { x: 780, y: 92, s: 1.15, spd: 14 },
+    { x: 1020, y: 66, s: 0.78, spd: 10 }
+  ];
+
+  const WIND_LINES = Array.from({ length: 14 }, (_, i) => ({
+    x: (i * 95) % (W + 160),
+    y: 55 + ((i * 47) % (H - 110)),
+    len: 55 + (i % 4) * 28,
+    spd: 110 + (i % 5) * 32,
+    alpha: 0.1 + (i % 3) * 0.06
+  }));
+
+  function drawGear(cx, cy, outerR, teeth, angle, color, strokeColor) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    const innerR = outerR * 0.8;
+    ctx.beginPath();
+    for (let i = 0; i < teeth; i++) {
+      const a0 = (i / teeth) * Math.PI * 2;
+      const a1 = a0 + (Math.PI * 2) / teeth * 0.25;
+      const a2 = a0 + (Math.PI * 2) / teeth * 0.5;
+      const a3 = a0 + (Math.PI * 2) / teeth * 0.75;
+      if (i === 0) ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+      else ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+      ctx.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
+      ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+      ctx.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
+    }
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = strokeColor;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR * 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = "#0b1a2a";
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawWindTurbine(tx, ty, height, bladeLen, angle, scale = 1) {
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.scale(scale, scale);
+
+    // Tower
+    ctx.fillStyle = "#1f374f";
+    ctx.beginPath();
+    ctx.moveTo(-7, 0);
+    ctx.lineTo(7, 0);
+    ctx.lineTo(3, -height);
+    ctx.lineTo(-3, -height);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(180, 220, 255, 0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Blades
+    ctx.translate(0, -height);
+    ctx.rotate(angle);
+    for (let i = 0; i < 3; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI * 2) / 3);
+      ctx.beginPath();
+      ctx.moveTo(0, -2);
+      ctx.lineTo(bladeLen, -5);
+      ctx.lineTo(bladeLen + 4, 0);
+      ctx.lineTo(bladeLen * 0.4, 5);
+      ctx.lineTo(0, 2);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(220, 240, 255, 0.72)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 214, 255, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Hub
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#f5b942";
+    ctx.fill();
+    ctx.strokeStyle = "#102030";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRacingEnvironment() {
+    // 1. Atmospheric dusk-to-horizon sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#0c2038");
+    sky.addColorStop(0.42, "#153656");
+    sky.addColorStop(0.68, "#1e4b68");
+    sky.addColorStop(1, "#0d1f2d");
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    ctx.strokeStyle = "rgba(56, 214, 255, 0.06)";
-    ctx.lineWidth = 1;
-    const step = 40;
-    for (let x = 0; x <= W; x += step) {
+    // Subtle warm wind-glow sun on the horizon
+    const sun = ctx.createRadialGradient(W * 0.76, 175, 10, W * 0.76, 175, 190);
+    sun.addColorStop(0, "rgba(245, 185, 66, 0.34)");
+    sun.addColorStop(0.5, "rgba(245, 185, 66, 0.08)");
+    sun.addColorStop(1, "rgba(245, 185, 66, 0)");
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, W, 370);
+
+    // 2. Drifting clouds
+    for (const c of CLOUDS) {
+      const cx = ((c.x + clock * c.spd) % (W + 220)) - 110;
+      ctx.save();
+      ctx.translate(cx, c.y);
+      ctx.scale(c.s, c.s);
+      ctx.fillStyle = "rgba(210, 236, 255, 0.09)";
       ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, H);
-      ctx.stroke();
-    }
-    for (let y = 0; y <= H; y += step) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
+      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.arc(26, -8, 32, 0, Math.PI * 2);
+      ctx.arc(58, 0, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
-    // Subtle control zone tint
-    ctx.fillStyle = "rgba(245, 185, 66, 0.035)";
-    ctx.fillRect(0, 0, 420, H);
-    ctx.strokeStyle = "rgba(245, 185, 66, 0.14)";
-    ctx.setLineDash([6, 8]);
+    // 3. Distant rolling hills
+    ctx.fillStyle = "#10283d";
     ctx.beginPath();
-    ctx.moveTo(420, 0);
-    ctx.lineTo(420, H);
+    ctx.moveTo(0, 250);
+    for (let x = 0; x <= W; x += 60) {
+      ctx.lineTo(x, 225 + Math.sin(x * 0.008) * 24 + Math.cos(x * 0.015) * 10);
+    }
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4. Wind-powered turbines across the horizon
+    drawWindTurbine(235, 242, 110, 44, clock * 1.45, 0.9);
+    drawWindTurbine(365, 232, 130, 52, clock * 1.15 + 1.2, 1.0);
+    drawWindTurbine(555, 238, 95, 38, clock * 1.7 + 0.5, 0.8);
+    drawWindTurbine(875, 235, 138, 56, clock * 1.25 + 2.1, 1.05);
+    drawWindTurbine(1015, 246, 102, 42, clock * 1.6 + 0.9, 0.86);
+
+    // 5. Mechanical ground field with interlocking brass/steel gears
+    ctx.fillStyle = "#0e2230";
+    ctx.fillRect(0, 240, W, H - 240);
+
+    // Distant rotating gears embedded in the mechanical valley
+    drawGear(150, 545, 58, 12, clock * 0.45, "rgba(245, 185, 66, 0.14)", "rgba(245, 185, 66, 0.3)");
+    drawGear(236, 570, 38, 8, -clock * 0.675, "rgba(56, 214, 255, 0.12)", "rgba(56, 214, 255, 0.28)");
+    drawGear(960, 540, 64, 14, -clock * 0.38, "rgba(245, 185, 66, 0.14)", "rgba(245, 185, 66, 0.3)");
+    drawGear(1042, 505, 34, 8, clock * 0.66, "rgba(56, 214, 255, 0.12)", "rgba(56, 214, 255, 0.28)");
+
+    // Subtle control zone framing on left for the pantograph handle
+    ctx.fillStyle = "rgba(245, 185, 66, 0.045)";
+    ctx.fillRect(0, 0, 390, H);
+    ctx.strokeStyle = "rgba(245, 185, 66, 0.22)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([7, 9]);
+    ctx.beginPath();
+    ctx.moveTo(390, 0);
+    ctx.lineTo(390, H);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    ctx.fillStyle = "rgba(245, 185, 66, 0.45)";
+    ctx.font = "700 11px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("CONTROL ZONE", 18, 28);
+
+    // 6. Moving wind ribbons
+    ctx.save();
+    for (const w of WIND_LINES) {
+      const wx = ((w.x + clock * w.spd) % (W + 200)) - 100;
+      ctx.strokeStyle = `rgba(165, 235, 255, ${w.alpha})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(wx, w.y);
+      ctx.quadraticCurveTo(wx + w.len * 0.5, w.y - 6, wx + w.len, w.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawRacingTrack(level) {
+    const cps = level.checkpoints;
+    if (cps.length < 2) return;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    const tracePath = () => {
+      ctx.beginPath();
+      ctx.moveTo(cps[0].x, cps[0].y);
+      for (let i = 1; i < cps.length; i++) {
+        ctx.lineTo(cps[i].x, cps[i].y);
+      }
+    };
+
+    // Outer shoulder shadow
+    tracePath();
+    ctx.strokeStyle = "rgba(5, 12, 20, 0.72)";
+    ctx.lineWidth = 78;
+    ctx.stroke();
+
+    // Red/white racing kerb border
+    tracePath();
+    ctx.strokeStyle = "rgba(235, 244, 255, 0.78)";
+    ctx.lineWidth = 64;
+    ctx.stroke();
+
+    tracePath();
+    ctx.strokeStyle = "#e04f5f";
+    ctx.lineWidth = 64;
+    ctx.setLineDash([18, 18]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Asphalt racing surface
+    tracePath();
+    ctx.strokeStyle = "#243242";
+    ctx.lineWidth = 52;
+    ctx.stroke();
+
+    // Subtle track sheen
+    tracePath();
+    ctx.strokeStyle = "rgba(56, 214, 255, 0.08)";
+    ctx.lineWidth = 42;
+    ctx.stroke();
+
+    // Dashed center racing line
+    tracePath();
+    ctx.strokeStyle = "rgba(245, 232, 180, 0.65)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 12]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Start & Finish checkered markers
+    const start = cps[0];
+    const finish = cps[cps.length - 1];
+    [
+      { pt: start, label: "START", color: "#3ee39b" },
+      { pt: finish, label: "FINISH", color: "#f5b942" }
+    ].forEach(({ pt, label, color }) => {
+      ctx.fillStyle = color;
+      ctx.font = "700 10px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, pt.x, pt.y - 38);
+    });
+
+    ctx.restore();
   }
 
   function drawBlueprintPath(level) {
@@ -664,7 +893,8 @@
     }
 
     const level = LEVELS[levelIndex];
-    drawGrid();
+    drawRacingEnvironment();
+    drawRacingTrack(level);
     drawBlueprintPath(level);
     drawHazards(level);
     drawTrail();
