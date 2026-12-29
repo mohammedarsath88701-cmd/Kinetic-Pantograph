@@ -161,32 +161,36 @@
       ]
     },
     {
-      name: "Kinetic Gear",
-      hint: "Level 3: Master challenge! Avoid oscillating bumpers and sweeping gate barriers.",
+      name: "Apex Storm Circuit",
+      hint: "Level 3 (Master): High-altitude storm ridge! Conquer 4 moving barriers & 4 oscillating bumpers.",
       anchor: { x: 95, y: 310 },
-      scale: 1.95,
-      hitRadius: 24,
+      scale: 2.0,
+      hitRadius: 21,
       checkpoints: [
-        { x: 470, y: 310 },
-        { x: 555, y: 175 },
-        { x: 695, y: 120 },
-        { x: 835, y: 175 },
-        { x: 945, y: 310 },
-        { x: 835, y: 445 },
-        { x: 695, y: 505 },
-        { x: 555, y: 445 },
-        { x: 695, y: 310 },
-        { x: 810, y: 310 }
+        { x: 430, y: 310 },
+        { x: 490, y: 165 },
+        { x: 610, y: 115 },
+        { x: 740, y: 170 },
+        { x: 865, y: 120 },
+        { x: 965, y: 235 },
+        { x: 935, y: 405 },
+        { x: 825, y: 505 },
+        { x: 690, y: 455 },
+        { x: 560, y: 505 },
+        { x: 545, y: 345 },
+        { x: 725, y: 315 }
       ],
       hazards: [
-        { x: 625, y: 245, r: 26, ampY: 0, speed: 0, phase: 0 },
-        { x: 765, y: 375, r: 26, ampY: 0, speed: 0, phase: 0 },
-        { x: 695, y: 210, r: 24, ampY: 38, speed: 2.2, phase: 0.4 }
+        { x: 560, y: 220, r: 26, ampY: 28, speed: 2.5, phase: 0 },
+        { x: 795, y: 230, r: 26, ampY: 36, speed: 2.8, phase: 0.9 },
+        { x: 850, y: 380, r: 28, ampY: 32, speed: 2.6, phase: 1.7 },
+        { x: 635, y: 405, r: 25, ampY: 30, speed: 2.4, phase: 2.5 }
       ],
       barriers: [
-        { x: 510, y: 245, w: 66, h: 18, ampX: 44, ampY: 0, speed: 2.5, phase: 0 },
-        { x: 880, y: 380, w: 66, h: 18, ampX: 44, ampY: 0, speed: 2.7, phase: 1.4 },
-        { x: 695, y: 380, w: 20, h: 74, ampX: 0, ampY: 48, speed: 2.8, phase: 0.8 }
+        { x: 510, y: 240, w: 68, h: 18, ampX: 46, ampY: 0, speed: 2.9, phase: 0 },
+        { x: 700, y: 195, w: 20, h: 68, ampX: 0, ampY: 46, speed: 3.1, phase: 1.2 },
+        { x: 925, y: 320, w: 70, h: 18, ampX: 44, ampY: 0, speed: 3.2, phase: 0.6 },
+        { x: 690, y: 485, w: 74, h: 18, ampX: 52, ampY: 0, speed: 3.3, phase: 2.1 }
       ]
     }
   ];
@@ -312,15 +316,15 @@
         phase: i * 0.9
       });
       // Phase 13: Special bonus collectibles (placed in Level 2 reward spots)
-    activeBonus = [];
-    bonusPoints = 0;
-    if (levelIndex === 1) {
-      activeBonus.push(
-        { x: 645, y: 205, collected: false, anim: 0, value: 200, phase: 0.2 },
-        { x: 765, y: 375, collected: false, anim: 0, value: 200, phase: 1.4 },
-        { x: 925, y: 295, collected: false, anim: 0, value: 200, phase: 2.6 }
-      );
-    }
+      activeBonus = [];
+      bonusPoints = 0;
+      if (levelIndex === 1) {
+        activeBonus.push(
+          { x: 645, y: 205, collected: false, anim: 0, value: 200, phase: 0.2 },
+          { x: 765, y: 375, collected: false, anim: 0, value: 200, phase: 1.4 },
+          { x: 925, y: 295, collected: false, anim: 0, value: 200, phase: 2.6 }
+        );
+      }
       [0.25, 0.75].forEach((t, j) => {
         activeCoins.push({
           x: a.x + (b.x - a.x) * t,
@@ -497,7 +501,7 @@
   try {
     const saved = parseInt(localStorage.getItem("kp_unlocked_level") || "0", 10);
     if (!Number.isNaN(saved)) unlockedLevel = clamp(saved, 0, LEVELS.length - 1);
-  } catch (_) {}
+  } catch (_) { }
 
   function refreshLevelSelectUI() {
     document.querySelectorAll(".lvl-pill").forEach((btn) => {
@@ -806,7 +810,7 @@
             unlockedLevel = levelIndex + 1;
             try {
               localStorage.setItem("kp_unlocked_level", String(unlockedLevel));
-            } catch (_) {}
+            } catch (_) { }
             refreshLevelSelectUI();
           }
           state = "levelComplete";
@@ -1022,12 +1026,20 @@
   }
 
   function drawRacingEnvironment() {
-    // 1. Atmospheric dusk-to-horizon sky gradient
+    // 1. Atmospheric sky gradient (unique violet-amber storm ridge for Level 3!)
+    const isLevel3 = levelIndex === 2;
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, "#0c2038");
-    sky.addColorStop(0.42, "#153656");
-    sky.addColorStop(0.68, "#1e4b68");
-    sky.addColorStop(1, "#0d1f2d");
+    if (isLevel3) {
+      sky.addColorStop(0, "#190c2e");
+      sky.addColorStop(0.42, "#32184c");
+      sky.addColorStop(0.7, "#522546");
+      sky.addColorStop(1, "#180f24");
+    } else {
+      sky.addColorStop(0, "#0c2038");
+      sky.addColorStop(0.42, "#153656");
+      sky.addColorStop(0.68, "#1e4b68");
+      sky.addColorStop(1, "#0d1f2d");
+    }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
