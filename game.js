@@ -33,6 +33,91 @@
   const btnSettingsClose = document.getElementById("btn-settings-close");
   const btnSettingsAudio = document.getElementById("btn-settings-audio");
   const btnSettingsResetProgress = document.getElementById("btn-settings-reset-progress");
+  const btnPause = document.getElementById("btn-pause");
+  const overlayPause = document.getElementById("overlay-pause");
+  const btnResume = document.getElementById("btn-resume");
+  const btnPauseRestart = document.getElementById("btn-pause-restart");
+  const btnPauseMenu = document.getElementById("btn-pause-menu");
+  const btnSettingsMusic = document.getElementById("btn-settings-music");
+  const btnSettingsSfx = document.getElementById("btn-settings-sfx");
+
+  // Phase 21: Saved player audio settings (separate Music & SFX)
+  let sfxEnabled = true;
+  let musicEnabled = true;
+  try {
+    const savedSettings = JSON.parse(localStorage.getItem("kp_settings") || "{}");
+    if (typeof savedSettings.sfx === "boolean") sfxEnabled = savedSettings.sfx;
+    if (typeof savedSettings.music === "boolean") musicEnabled = savedSettings.music;
+  } catch (_) {}
+
+  function saveSettings() {
+    try {
+      localStorage.setItem("kp_settings", JSON.stringify({ sfx: sfxEnabled, music: musicEnabled }));
+    } catch (_) {}
+  }
+
+  function syncAudioUI() {
+    if (btnSound) btnSound.textContent = (sfxEnabled || musicEnabled) ? "Audio: On" : "Audio: Off";
+    if (btnSettingsMusic) btnSettingsMusic.textContent = musicEnabled ? "Music: On" : "Music: Off";
+    if (btnSettingsSfx) btnSettingsSfx.textContent = sfxEnabled ? "SFX: On" : "SFX: Off";
+  }
+  syncAudioUI();
+
+  function togglePause() {
+    if (state === "playing") {
+      state = "paused";
+      isDragging = false;
+      overlayPause.classList.remove("hidden");
+      if (btnPause) btnPause.textContent = "Resume";
+    } else if (state === "paused") {
+      state = "playing";
+      overlayPause.classList.add("hidden");
+      if (btnPause) btnPause.textContent = "Pause";
+    }
+  }
+
+  if (btnPause) btnPause.addEventListener("click", togglePause);
+  if (btnResume) btnResume.addEventListener("click", togglePause);
+  if (btnPauseRestart) {
+    btnPauseRestart.addEventListener("click", () => {
+      overlayPause.classList.add("hidden");
+      if (btnPause) btnPause.textContent = "Pause";
+      loadLevel(levelIndex, true);
+      state = "playing";
+    });
+  }
+  if (btnPauseMenu) {
+    btnPauseMenu.addEventListener("click", () => {
+      overlayPause.classList.add("hidden");
+      if (btnPause) btnPause.textContent = "Pause";
+      stopBGM();
+      state = "start";
+      showOverlay(overlayStart);
+    });
+  }
+  if (btnSettingsMusic) {
+    btnSettingsMusic.addEventListener("click", () => {
+      musicEnabled = !musicEnabled;
+      soundEnabled = sfxEnabled || musicEnabled;
+      if (musicEnabled) startBGM();
+      else stopBGM();
+      saveSettings();
+      syncAudioUI();
+    });
+  }
+  if (btnSettingsSfx) {
+    btnSettingsSfx.addEventListener("click", () => {
+      sfxEnabled = !sfxEnabled;
+      soundEnabled = sfxEnabled || musicEnabled;
+      saveSettings();
+      syncAudioUI();
+    });
+  }
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "KeyP" || e.code === "Escape") {
+      if (state === "playing" || state === "paused") togglePause();
+    }
+  });
 
   // Audio synth (no external files)
   let audioCtx = null;

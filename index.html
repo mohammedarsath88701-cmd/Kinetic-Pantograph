@@ -14,7 +14,7 @@
       <div class="brand">
         <span class="brand-dot"></span>
         <h1>Kinetic Pantograph</h1>
-        <span class="phase-tag">Phase 20</span>
+        <span class="phase-tag">Phase 21</span>
       </div>
 
       <div class="stats">
@@ -41,6 +41,7 @@
       </div>
 
       <div class="actions">
+        <button class="btn-icon" id="btn-pause" title="Pause Game (P / Esc)">Pause</button>
         <button class="btn-icon" id="btn-sound" title="Toggle Audio">Audio: On</button>
         <button class="btn-icon" id="btn-reset" title="Restart Level">Reset</button>
       </div>
@@ -90,8 +91,12 @@
           <h2>Settings</h2>
           <div class="settings-list">
             <div class="setting-row">
-              <span>Background Music &amp; SFX</span>
-              <button class="btn-icon" id="btn-settings-audio">Audio: On</button>
+              <span>Background Music</span>
+              <button class="btn-icon" id="btn-settings-music">Music: On</button>
+            </div>
+            <div class="setting-row">
+              <span>Sound Effects (SFX)</span>
+              <button class="btn-icon" id="btn-settings-sfx">SFX: On</button>
             </div>
             <div class="setting-row">
               <span>Reset Unlocked Levels</span>
@@ -99,6 +104,20 @@
             </div>
           </div>
           <button class="btn-primary" id="btn-settings-close">Back to Menu</button>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section class="overlay hidden" id="overlay-pause">
+        <div class="card">
+          <p class="eyebrow">PAUSED</p>
+          <h2>Game Paused</h2>
+          <p class="desc">Take a breather or tweak your run. Press <strong>P</strong> or <strong>Esc</strong> to resume.</p>
+          <div class="menu-actions">
+            <button class="btn-primary" id="btn-resume">Resume</button>
+            <button class="btn-secondary" id="btn-pause-restart">Restart</button>
+            <button class="btn-secondary" id="btn-pause-menu">Main Menu</button>
+          </div>
         </div>
       </section>
 
